@@ -37,9 +37,17 @@ was confirmed by running the engine, and **[R]** means it was found by reading t
     story can't hand out loot. A "pick a story" choice next to the ready-made heroes. Some included, and
     players could share their own.
   - **Stage 2: new settings,** like a cyber city or sci-fi. A setting brings its own gear, monsters, and maybe
-    species and backgrounds. The SRD has no guns, cyberware or robots, so those need stats of our own,
-    balanced against the SRD ones, or SRD stats under new names (a "vibro-knife" with dagger stats). Give it
-    our own name, not "Cyberpunk", which is someone else's game. Each save records its setting.
+    species and backgrounds. The SRD has no guns, cyberware or robots. Each save records its setting.
+    - **First look for an open fan-made setting built for 5th edition:** its gear and monsters come already
+      balanced, which is the hard part. Its licence has to fit the game's GPL-3.0: CC BY 4.0 or CC BY-SA 4.0
+      work (credit the author, like the SRD); ORC and OGL 1.0a need checking; non-commercial (CC BY-NC) and
+      DMs Guild ones can't be used. Settings for other systems need converting, nearly as much work as our
+      own.
+    - **Only if none is good enough, make our own:** stats balanced against the SRD ones, or SRD stats under
+      new names (a "vibro-knife" with dagger stats). Give it our own name, not "Cyberpunk", which is someone
+      else's game.
+    - Either way, new kinds of things (guns with ammo and reloading, hacking) still need the game to learn
+      them, a stage each, like the monster abilities.
   - Needs the first monster stages first, so stories and settings have enough to fight.
 
 - **Play on the itch.io page (someday).** itch.io can run a game in the page ("Run game"), with nothing to
