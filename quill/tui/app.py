@@ -30,6 +30,7 @@ from textual.widgets import Button, Footer, Input, Label, ProgressBar, Static, T
 from .. import (
     __version__,
     actions,
+    backup,
     browser,
     chatgpt_login,
     combat,
@@ -239,11 +240,17 @@ class SidePanel(VerticalScroll):
                     yield Static(_combat_row(" ", f"[dim]{escape(cb.name)}[/dim]", "", f"[dim]{cb.status}[/dim]"),
                                  classes="combatant")
                     continue
+                if cb.ally and "body" in cb.flags:  # (the machine a partner rides: it moves on their turns)
+                    yield Static(_combat_row(" ", f"[#9ece6a]{escape(cb.name)}[/]", "", f"{cb.hp}/{cb.hp_max}"),
+                                 classes="combatant")
+                    continue
                 place += 1
                 if cb.is_player:  # (the hero, or their partner: each one's own HP)
                     who = c if (cb.id == "partner") == (s.acting == "partner") else s.partner
                     hp = f"{who.hp}/{who.hp_max}" if who and who.hp > 0 or cb.id == "player" else "knocked out"
-                    yield Static(_combat_row(mark, escape(cb.name.split()[0]), _ordinal(place), hp),
+                    out = who and backup.backing(who) and not (cb.id == "partner" and backup.body(s))
+                    yield Static(_combat_row(mark, escape(cb.name.split()[0]) + (" [dim]backing[/dim]" if out
+                                                                                 else ""), _ordinal(place), hp),
                                  classes="combatant player")
                 elif cb.ally:
                     hp = f"{cb.hp}/{cb.hp_max}" if cb.active else cb.status
@@ -284,7 +291,12 @@ class SidePanel(VerticalScroll):
                     yield Static("[#e0af68]●[/] [b]Before you attack[/b]", classes="row")
                     said = list(dict.fromkeys(_say(c) for c in options["Before attacking"]))
                     yield Static("\n".join(fmt_say(t) for t in said), classes="turn-cmds")
+                backing = backup.backing(c) and not (s.acting == "partner" and backup.body(s))
+                if backing:
+                    yield Static("[dim]Backing up, out of reach: you can only help.[/dim]", classes="row")
                 for part in ("Action", "Bonus action", "Move"):
+                    if backing and part not in options:  # (nothing to help with: not "used")
+                        continue
                     if part in options:
                         yield Static(f"[#9ece6a]●[/] [b]{part}[/b]", classes="row")
                         said = list(dict.fromkeys(_say(c) for c in options[part]))
@@ -388,7 +400,11 @@ _SAY = [("/attack ", "I attack <enemy name>"), ("/offhand ", "I attack with my o
         ("/features wild shape end", "I change back to my own form"),
         ("/features wild shape", "I turn into a beast (Wild Shape)"),
         ("/features land's aid", "I use Land's Aid (thorns hurt enemies, flowers heal me)"),
-        ("/reckless", "I attack recklessly (Advantage, but enemies get it against me too)")]
+        ("/reckless", "I attack recklessly (Advantage, but enemies get it against me too)"),
+        ("/assist", "I help them (Advantage on their next attack)"),
+        ("/send potion", "I send them a healing potion"), ("/hack ", "I hack <system>"),
+        ("/ride ", "I hack into a drone, robot or heavy machine (and fight through it)"),
+        ("/step in", "I join the fight"), ("/step out", "I pull back to back them up (out of reach)")]
 
 
 def _say(cmd: str) -> str:

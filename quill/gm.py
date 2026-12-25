@@ -361,8 +361,7 @@ class Narration:
                 self._go_live()
         else:  # text without a block start: just show it
             self._held, self._live = None, True
-            if self.on_text_start:
-                self.on_text_start()
+            self._new_block()
             self._emit(text)
 
     def tool_start(self) -> None:
@@ -382,15 +381,20 @@ class Narration:
         if drop and self._is_note(held):
             self.dropped.append(held)
             return
-        if self.on_text_start:
-            self.on_text_start()
+        self._new_block()
         self._emit(held)
 
     def _go_live(self) -> None:
         held, self._held, self._live = self._held or "", None, True
+        self._new_block()
+        self._emit(held)
+
+    def _new_block(self) -> None:
+        """A new block of story: the screen starts a new paragraph, and so does the turn's text."""
+        if self.text and not self.text.endswith("\n\n"):
+            self.text = self.text.rstrip() + "\n\n"
         if self.on_text_start:
             self.on_text_start()
-        self._emit(held)
 
     def _emit(self, text: str) -> None:
         if text:
@@ -728,6 +732,14 @@ def user_blocks(state: GameState, last_sent: tuple[str, ...] | None, player_text
         playing = state.character.name + (" (the partner)" if state.acting == "partner" else " (the hero)")
         summary += (f"\nThe player is playing {playing} now: their words and commands are {playing.split(' (')[0]}'s "
                     "unless they name the other. Use for_partner (or request_roll who) for the partner.")
+        if state.encounter:
+            from . import backup
+            out = [c.name for c in (state.hero, partner) if backup.backing(c)]
+            ride = backup.body(state)
+            summary += ("\nIN THIS FIGHT: " + (f"{' and '.join(out)} backing up (out of reach; only helping)"
+                                                if out else "both in the fight") + (
+                f"; {partner.name} is fighting through {ride.name} ({ride.hp}/{ride.hp_max} HP, only it gets hurt)"
+                if ride else ""))
     sheet, summary = _untagged(sheet), _untagged(summary)
     story, setting = gm_text(state), worlds.gm_text(state)  # (untagged already)
     old_sheet, old_summary, old_story, old_setting = (last_sent if last_sent and len(last_sent) == 4

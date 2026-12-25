@@ -101,7 +101,7 @@ def test_tool_calls_run_locally_and_results_go_back():
     seen = []
     result = gm.turn("I open the door.", on_events=seen.extend)
     assert state.encounter is not None and len(state.encounter.enemies()) == 2
-    assert seen and result.text == "Goblins!They snarl at you."
+    assert seen and result.text == "Goblins!\n\nThey snarl at you."
     tool_result = state.gm_history[2]["content"][0]
     assert tool_result["type"] == "tool_result" and "Combat started" in tool_result["content"]
     assert [m["role"] for m in state.gm_history] == ["user", "assistant", "user", "assistant"]
@@ -289,7 +289,7 @@ def test_short_narration_before_a_tool_call_is_kept():
     for line in ("Goblins!", "She draws a rusty knife and lunges.", "*The door bursts open.*"):
         _, _, gm = make([reply(line, ("start_combat", {"enemies": [{"kind": "goblin"}]}), stop="tool_use"),
                                   reply("They snarl at you.")])
-        assert gm.turn("I open the door.").text == line + "They snarl at you."
+        assert gm.turn("I open the door.").text == line + "\n\nThey snarl at you."
 
 
 def test_narration_streams_live_once_it_speaks_to_the_player():

@@ -13,7 +13,18 @@ import re
 
 from rich.markup import escape
 
-from . import actions, combat, hacking, journal, naming, rules, stories, upgrades, voice
+from . import (
+    actions,
+    backup,
+    combat,
+    hacking,
+    journal,
+    naming,
+    rules,
+    stories,
+    upgrades,
+    voice,
+)
 from .character import name_key
 from .data import equipment as E
 from .data import items as I
@@ -117,6 +128,11 @@ TOOLS: list[dict] = [
             }, "required": ["kind"]}},
             "surprise": {"type": "string", "enum": ["none", "enemies_surprised", "player_surprised"],
                          "description": "Whoever is caught unawares rolls initiative with disadvantage."},
+            "backing": {"type": "string", "enum": ["hero", "partner"],
+                        "description": "Only with a hero's partner, starting a fight: which of the two is backing "
+                                       "up, out of reach (from the story: the partner in the handheld while the "
+                                       "hero's jumped in the real world; the hero outside while the partner fights "
+                                       "in a network). Leave out when both are in it."},
             "underwater": {"type": "boolean", "description": "True if the fight is in the water, the player swimming "
                                                              "or submerged (a sunken wreck, a flooded cave, a lake). "
                                                              "Weapons drag, fire is weak, the player holds their "
@@ -217,7 +233,10 @@ TOOLS: list[dict] = [
     },
     {
         "name": "player_action",
-        "description": "Other things the player does on their turn: reload (a gun with shots, like a shotgun or "
+        "description": "Other things the player does on their turn: step_in and step_out (a hero or their partner "
+                       "going into the fight, or out of reach to back the other up: their action), assist (the Help "
+                       "action: advantage on the other one's next attack), eject (a partner leaving the machine they "
+                       "hacked into), reload (a gun with shots, like a shotgun or "
                        "handgun: only a Bonus Action, so they can reload and still shoot that turn; the app counts "
                        "the shots and says when it's empty), dodge, hide (DC 15 Stealth; only when they're heavily "
                        "obscured "
@@ -245,6 +264,7 @@ TOOLS: list[dict] = [
                        "The app checks uses, spends the right action and rolls everything.",
         "input_schema": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["dodge", "hide", "escape", "dash", "disengage", "reload",
+                                                  "step_in", "step_out", "assist", "eject",
                                                   "second_wind",
                                                   "action_surge", "steady_aim", "adrenaline_rush", "breath_weapon",
                                                   "divine_spark", "turn_undead", "preserve_life", "clouds_jaunt",
@@ -603,7 +623,8 @@ TOOLS: list[dict] = [
                                       "program true). Outside a fight, only cash_out: give it on every hack of a cash "
                                       "machine or ATM (its money comes only this way, rolled by the app: never "
                                       "change_inventory); for anything else, leave it out and tell what happens."},
-            "target": {"type": "string", "description": "shut_a_door, jam, ram, crash or scramble: the enemy's name."},
+            "target": {"type": "string", "description": "shut_a_door, jam, ram, crash or scramble: the enemy's name; "
+                                                        "ride: the machine (drone, robot or heavy_machine)."},
             "sees_in_dark": {"type": "array", "items": {"type": "string"},
                              "description": "lights_out: enemies you made up that see in the dark (the app "
                                             "knows which SRD monsters do)."},
@@ -837,7 +858,15 @@ def _start_combat(state, dice, a):
         state.cover = bool(a["cover"])
     budget, who = state.fight_budget()  # before the fight: companions who join are counted
     enemies, people = _people_in_fight(state, a["enemies"])
+    fresh = not state.encounter
+    backing = backup.begin(state, str(a.get("backing") or "")) if fresh else []
     events = combat.start_combat(state, dice, enemies, a.get("surprise", "none"), bool(a.get("underwater")))
+    if fresh and (not state.encounter or any(e.kind == "error" for e in events)):
+        backup.end(state)  # (no fight: nobody's backing up)
+        backing = []
+    events = backing + events
+    if fresh and backing and state.encounter:
+        state.encounter.backed = str(a["backing"])
     if state.encounter and not any(e.kind == "error" for e in events):
         q = state.quest_for(str(a.get("quest") or ""))
         if q and not state.encounter.quest:
@@ -1369,8 +1398,14 @@ def _player_attack(state, dice, a):
                                 a.get("unarmed"))
 
 
+BACKUP_ACTIONS = {"step in": lambda s, d: backup.step_in(s), "step out": backup.step_out,
+                  "assist": lambda s, d: backup.assist(s), "eject": lambda s, d: backup.eject(s)}
+
+
 def _player_action(state, dice, a):
     act = a["action"].replace("_", " ")
+    if act in BACKUP_ACTIONS:
+        return BACKUP_ACTIONS[act](state, dice)
     if act == "reload":  # (a gun: a Bonus Action; target names the gun, or the one in hand)
         return combat.reload(state, a.get("target") or "")
     if act == "escape":

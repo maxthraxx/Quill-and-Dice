@@ -739,9 +739,10 @@ def gm_text(state: GameState) -> str:
                        "the old pistol and musket). Each modern gun holds a few shots, then the player reloads with a "
                        "Bonus Action (the app counts the shots). An enemy you make up can carry one too (custom "
                        "gun): its shots are counted the same way.")]
+    from .backup import gm_text as backup_text
     from .hacking import gm_text as hacking_text
     from .upgrades import gm_text as upgrades_text
-    for more in (hacking_text(state), upgrades_text(state)):
+    for more in (hacking_text(state), upgrades_text(state), backup_text(state)):
         if more:
             lines += ["", more]
     return untagged("\n".join(lines).strip())

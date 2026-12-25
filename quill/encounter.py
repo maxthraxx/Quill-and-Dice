@@ -159,6 +159,8 @@ class Encounter:
     quest: str = ""  # the quest this fight is part of (the GM's call): its diary gets how the fight ended
     # With a partner (a second hero): the turn-by-turn fields above that are one hero's (HERO_FIELDS), kept here
     # for whichever of the two isn't acting, and swapped in when they act (GameState.act_as).
+    backed: str = ""  # who the GM started the fight with backing up: "hero", "partner" (or "": both in it)
+    helped: bool = False  # (the Help action, from the one backing up: advantage on this hero's next attack)
     other: dict = field(default_factory=dict)
 
     def swap_heroes(self) -> None:
@@ -250,7 +252,7 @@ HERO_FIELDS = ("action_used", "bonus_used", "attacks_left", "last_target", "move
                "dodging", "sworn", "defender_ac", "dancing", "scintillating", "hurt_since_turn", "player_cover",
                "reckless", "exposed", "off_balance", "marked_by", "swallowed_by", "rage_fed", "spare", "smite_with",
                "smite", "steady_aim", "still", "player_turns", "once", "thrown", "ammo_used",
-               "loading_fired")
+               "loading_fired", "helped")
 
 
 def _defaults() -> dict:

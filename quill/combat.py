@@ -12,7 +12,7 @@ import re
 
 from rich.markup import escape as escape_markup
 
-from . import actions, hacking, naming, rules
+from . import actions, backup, hacking, naming, rules
 from . import weapons as W
 from . import wondrous as WI
 from .actions import d20_test, gm_notes, with_notes
@@ -336,6 +336,7 @@ def end_combat(state: GameState, outcome: str = "victory", award_xp: bool = True
     if not enc:
         return []
     partner_done = _partner_fight_over(state, outcome) if state.the_partner else []
+    backup.end(state)  # (nobody's backing up once it's over)
     state.act_as("hero")  # (the rest of the fight's end is the hero's: the partner's is done)
     if W.reload_all(state.character):  # (time to reload, now it's quiet)
         partner_done.append(info("[dim]You reload.[/dim]", "PC reloads their guns after the fight"))
@@ -661,6 +662,8 @@ def _run_until_player(state: GameState, dice: Dice) -> list[Event]:
                                            "PC's turn, but they're groveling (Command): the turn is lost, no actions "
                                            "or moves; the player presses /end")]
                 return events + [_your_turn(state)] + _banished_wait(state)
+        elif c.ally and "body" in c.flags:  # (a partner's machine: it moves on the partner's own turns)
+            pass
         elif c.active:
             for m in enc.enemies() if c.ally else []:
                 if "reactive" in m.traits:  # (a marilith: a reaction on every turn)
@@ -1015,7 +1018,7 @@ def monster_turn(state: GameState, dice: Dice, m: Combatant) -> list[Event]:
     victim = _pick_victim(state, dice, m)  # None: the player
     if victim is None and _away(ch):  # (a gold dragon's Banish: in a demiplane, out of reach; Blink)
         where = "you've blinked into the Ethereal Plane" if "ethereal" in ch.effects else \
-            "you're banished, out of this world"
+            "you're banished, out of this world" if "banished" in ch.conditions else "you're backing up, out of reach"
         events.append(Event("combat", f"[dim]{m.name} can't get at you: {where}.[/dim]",
                             f"{m.name} can't reach the PC ({where})"))
         return events + _tick(m, state, dice)
@@ -3431,8 +3434,8 @@ def _goes_for_partner(state: GameState, dice: Dice, m: Combatant) -> bool:
     go for (and surely, if the partner is the only one of them still up)."""
     enc = state.encounter
     partner = state.the_partner
-    if not enc or not enc.partner() or not partner or partner.hp <= 0:
-        return False
+    if not enc or not enc.partner() or not partner or partner.hp <= 0 or backup.backing(partner):
+        return False  # (backing up, or in a machine's body: only the machine can be hit)
     hero = state.hero
     others = (0 if hero.hp <= 0 or hero.death.dead or _away(hero) else 1) + sum(
         1 for a in enc.active_allies() if getattr(_companion_of(state, a), "order", "") != "back")
@@ -3543,6 +3546,8 @@ def _ally_hurt(state: GameState, dice: Dice, a: Combatant, total: int, bonded: b
     elif a.hp == 0 and "hacked" in a.flags:  # (a hacked turret or drone: wrecked)
         a.status = "dead"
         events.append(Event("combat", f"[b #f7768e]{a.name} is wrecked![/]", f"{a.name} (hacked) wrecked"))
+    elif a.hp == 0 and "body" in a.flags:  # (the machine a partner fights through: they're thrown back out)
+        events += backup.wrecked(state, a)
     elif a.hp == 0 and "summoned" in a.flags:  # (a summoned creature vanishes, or falls back to bones or a chair)
         a.status = "dead"
         ch = _summoner(state, a) or state.character
@@ -4007,8 +4012,9 @@ def _shatter(state: GameState, dice: Dice, t: Combatant, burst: dict, extra_leve
 
 
 def _away(ch) -> bool:
-    """Out of this world for now: banished (a gold dragon's Banish), or blinked into the Ethereal Plane."""
-    return "banished" in ch.conditions or "ethereal" in ch.effects
+    """Out of this world for now: banished (a gold dragon's Banish), or blinked into the Ethereal Plane; or out of
+    every enemy's reach, backing up the other of a hero and their partner."""
+    return "banished" in ch.conditions or "ethereal" in ch.effects or backup.backing(ch)
 
 
 def _blink(state: GameState, dice: Dice) -> list[Event]:
@@ -5385,7 +5391,15 @@ def _opportunity_attack(state: GameState, dice: Dice, m: Combatant) -> list[Even
         return []
     if spare:
         m.flags["snaps"] = ["snaps", snaps + 1]
+    ridden = backup.body(state) if state.acting == "partner" else None
+    if backup.backing(state.character) and not ridden:  # (out of reach: nothing to swing at)
+        return []
     m.reaction_used = True
+    if ridden:  # (the partner's machine pulls away: the swing hits it)
+        atk, _ = _choose_attack(state, m, True)
+        return [Event("combat", f"[#e0af68]⚡ {m.name} strikes as {ridden.name} pulls away (opportunity attack)![/]",
+                      f"{m.name} makes an opportunity attack on {ridden.name}")] + _monster_attack_ally(
+            state, dice, m, atk or m.melee_attack, 0, ridden)
     warded, ev = _sanctuary_holds(state, dice, m)
     if warded:
         return ev
@@ -5808,6 +5822,11 @@ def player_attack(state: GameState, dice: Dice, target: str | None = None, weapo
     t = _target(state, target)
     if isinstance(t, Event):
         return [t]
+    if state.acting == "partner" and backup.body(state):  # (through the machine they've hacked into)
+        return backup.body_attack(state, dice, t) + _check_end(state)
+    held = backup.can_harm(state)
+    if held:
+        return [error(held)]
     if unarmed:
         return unarmed_strike(state, dice, t, unarmed)
     if ch.form:  # Wild Shape: the beast's own attacks
@@ -5915,6 +5934,8 @@ def turn_options(state: GameState) -> list[tuple[str, list[str]]]:
         return []
     if rules.cannot_act(ch.conditions):
         return [("You can't act this turn", ["/end"])]
+    if backup.backing(ch) and not (state.acting == "partner" and backup.body(state)):
+        return backup.turn_options(state)
     foes = [e for e in enc.enemies() if e.active]
     close = [e for e in foes if e.range == "close"]
     far = [e for e in foes if e.range == "far"]
@@ -6037,6 +6058,8 @@ def turn_options(state: GameState) -> list[tuple[str, list[str]]]:
             if close:
                 move.append("/move away" + ("" if enc.disengaged else " (enemies in reach get a free attack)"))
 
+    if state.the_partner and not enc.action_used and not backup.backing(ch):
+        action.append("/step out")  # (out of reach, to back the other one up)
     out = [(part, cmds) for part, cmds in (("Before attacking", first), ("Action", action),
                                            ("Bonus action", bonus), ("Move", move)) if cmds]
     return out + [("Done", ["/end"])]
@@ -6241,6 +6264,10 @@ def _resolve_player_attack(state: GameState, dice: Dice, t: Combatant, wname: st
         enc.steady_aim = False
         sources.append(1)
         why.append("steady aim")
+    if enc.helped:  # (the Help action, from the one backing them up)
+        enc.helped = False
+        sources.append(1)
+        why.append("helped")
     if ch.cls == "ranger" and ch.level >= 17 and ch.marked == t.id:
         sources.append(1)
     if enc.reckless and ab == "STR":
@@ -8183,6 +8210,9 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
         return [error(f"Unknown spell '{spell}'.")]
     if "berserk" in ch.effects and enc:
         return [error("You're berserk (the Berserker Axe's curse): no spells, only attacks on the nearest creature.")]
+    held = backup.can_harm(state) if backup.harmful(key, S.SPELLS[key]) else ""
+    if held:  # (backing up: only spells that help their side)
+        return [error(held.replace("can't attack", "can't cast a spell at the enemies"))]
     ring_wish = None  # (a Ring of Three Wishes asked for another spell: its Wish copies it, for a charge)
     if device and key != "wish" and ch.find_item(device):
         found = I.find(ch.find_item(device).name)
@@ -8446,7 +8476,10 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
     patient: Combatant | Companion | str | None = None
     if kind == "heal" and targets and not sp.get("group"):
         q = targets[0].lower().strip()
-        if q and q not in ("me", "self", "myself", "you", "yourself") and not ch.name.lower().startswith(q):
+        mate = backup.other(state) if state.the_partner else None
+        if mate and q and mate.name.lower().startswith(q):
+            patient = "mate"  # (the other of the hero and their partner)
+        elif q and q not in ("me", "self", "myself", "you", "yourself") and not ch.name.lower().startswith(q):
             patient = find_ally(state, q) or (enc.find(q) if enc else None) or " ".join(targets[0].split())[:60]
     cure = None
     if kind == "cure":
@@ -8907,6 +8940,8 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
             events += actions.heal_player(state, amount)
             for a in (enc.allies() if enc else [c for c in state.companions]):
                 events += heal_ally(state, a, amount)
+        elif patient == "mate":
+            events += backup.heal_other(state, amount)
         elif isinstance(patient, str):
             events.append(info(f"   [#9ece6a]💚 {escape_markup(patient)} is healed by {amount} HP.[/]",
                                f"PC healed {patient} with {titled(key)}: {amount} HP (the app keeps no HP for them; "

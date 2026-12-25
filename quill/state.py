@@ -618,7 +618,7 @@ class GameState:
         keep = []  # each buff needs its spell's timer (in a fight, Shield's one round needs none)
         for e in dict.fromkeys(c.effects):
             sp = S.SPELLS.get(e)
-            if e == "hidden" or (e in ("shield spell", "rage") and self.encounter) or (
+            if e == "hidden" or (e in ("shield spell", "rage", "backing up") and self.encounter) or (
                     e in C.TIMED_FEATURES and e in c.effect_until) or sp and (
                     e == c.concentration if sp.get("concentration") else not sp.get("minutes") or e in c.effect_until):
                 keep.append(e)

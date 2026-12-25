@@ -10,6 +10,7 @@ from rich.markup import escape
 
 from . import (
     actions,
+    backup,
     combat,
     hacking,
     journal,
@@ -108,6 +109,14 @@ def help_text(ch, who: str = "<name>") -> str:
                      "the door tries again)[/dim]")
     if world.get("partner"):
         lines.append("  [b #7aa2f7]/install toughness module[/] Install an upgrade file into your partner, for good")
+        lines.append("  [b #7aa2f7]/step out[/], [b #7aa2f7]/step in[/]  Back the other one up out of reach, or "
+                     "join the fight   [dim](your action)[/dim]")
+        lines.append("  [b #7aa2f7]/assist[/]                Help the other one: advantage on their next attack")
+        lines.append("  [b #7aa2f7]/send potion[/]           Pass the other one a healing potion   [dim](your "
+                     "action)[/dim]")
+    if world.get("partner") and world.get("hacking"):
+        lines.append("  [b #7aa2f7]/ride drone[/]            Your partner hacks into a machine and fights through it "
+                     "[dim](/eject leaves it)[/dim]")
     signout = ("\n  [b #7aa2f7]/signout[/]               Sign the game out of ChatGPT"
                if chatgpt_login.signed_in() else "")
     cmd = f"/control {who}"
@@ -952,10 +961,49 @@ def c_land(state, dice, arg):
                                   "always prepared.", f"PC's Circle of the Land is now {land}")])
 
 
+def c_step(state, dice, arg):
+    """/step in, /step out: a hero or their partner goes into the fight, or out of reach to back the other up."""
+    way = arg.strip().lower()
+    if way not in ("in", "out"):
+        return Outcome([error("/step in (into the fight) or /step out (out of reach, to back the other up).")])
+    events = backup.step_in(state) if way == "in" else backup.step_out(state, dice)
+    return Outcome(events, narrate=not _failed(events), batch=True)
+
+
+def _backup_cmd(do):
+    def run(state, dice, arg):
+        events = do(state, dice, arg.strip())
+        return Outcome(events, narrate=not _failed(events), batch=state.encounter is not None)
+    return run
+
+
+def _ride(state, dice, kind):
+    if not state.the_partner:
+        return [error("Only a partner can go into a machine.")]
+    if not backup.body_kind(kind):
+        return [error("Which machine? /ride drone, /ride robot or /ride heavy machine (a loader, a forklift).")]
+    return hacking.hack(state, dice, f"the {backup.body_kind(kind)}", "open", "ride", kind)
+
+
+def _send(state, dice, name):
+    if not state.the_partner:
+        return [error("There's nobody to send it to.")]
+    return backup.send(state, dice, name)
+
+
+c_assist = _backup_cmd(lambda s, d, a: backup.assist(s))
+c_eject = _backup_cmd(lambda s, d, a: backup.eject(s))
+c_ride = _backup_cmd(_ride)
+c_send = _backup_cmd(_send)
+
+
 def c_use(state, dice, arg):
     if not arg:
         return Outcome([error("Use what? e.g. /use potion")])
     parts = re.split(r"\s+(?:at|on)\s+", arg, maxsplit=1)
+    mate = backup.other(state) if state.the_partner else None
+    if mate and len(parts) > 1 and mate.name.lower().startswith(parts[1].strip().lower() or "\0"):
+        return c_send(state, dice, parts[0])  # (a potion for the other of the pair)
     events = combat.use_item(state, dice, parts[0].strip(), parts[1].strip() if len(parts) > 1 else None)
     return Outcome(events, narrate=not _failed(events), batch=state.encounter is not None)
 
@@ -1390,7 +1438,8 @@ COMMANDS = {
     "ideas": c_ideas, "inventory": c_inventory, "skills": c_skills, "copy": c_copy, "settings": c_settings,
     "abilities": c_abilities, "quests": c_quests, "attune": c_attune, "unattune": c_unattune, "order": c_order,
     "party": c_party, "ready": c_ready, "control": c_control, "story": c_story, "partner": c_partner,
-    "hack": c_hack, "install": c_install, "reload": c_reload,
+    "hack": c_hack, "install": c_install, "reload": c_reload, "step": c_step, "assist": c_assist,
+    "eject": c_eject, "ride": c_ride, "send": c_send,
 }
 # Commands that work on a companion's turn that the player is playing (with the look-ups while rolling).
 PLAYING = {"attack", "end", "ready", "order", "party", "control", "people", "help"}

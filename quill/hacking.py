@@ -41,7 +41,10 @@ EFFECTS = {"lights out": "the lights go out: enemies that can't see in the dark 
            "ram": "a car in the scene drives into one enemy: a Dexterity save against the hacker's DC (8 + INT + "
                   "their training bonus), 2d10 bludgeoning and knocked prone if it fails, half if it succeeds",
            "crash": "one enemy program (an AI, a virus, someone's partner) crashes: it loses its next turn",
-           "scramble": "one enemy program is scrambled: on its next turn it attacks one of its own side"}
+           "scramble": "one enemy program is scrambled: on its next turn it attacks one of its own side",
+           "ride": "the partner, backing up, goes into a machine in the scene (target: drone, robot or heavy "
+                   "machine) and fights through it from their next turn; it's open security (one roll, DC 12), "
+                   "and only the machine gets hurt"}
 # What a hack can do outside a fight that the game itself plays (any other, the GM tells).
 OUTSIDE = {"cash out": "empties a cash machine (an ATM): at least guarded, once each, the money rolled by the app "
                        "(2d6 x 10 gp, for the hero). It's theft: the bank and the police may come looking"}
@@ -109,7 +112,8 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
     effect = (effect or "").strip().lower().replace("_", " ")
     effect = {"shut door": "shut a door", "take over turret": "take over", "turret": "take over",
               "drone": "take over", "jam weapon": "jam", "lights": "lights out", "car": "ram",
-              "atm": "cash out", "cash": "cash out"}.get(effect, effect)
+              "atm": "cash out", "cash": "cash out", "body": "ride", "borrow": "ride", "possess": "ride",
+              "ride machine": "ride", "borrow a body": "ride"}.get(effect, effect)
     if effect and effect not in EFFECTS and effect not in OUTSIDE:
         raise ValueError(f"effect must be one of: {', '.join([*EFFECTS, *OUTSIDE])}")
     if effect in EFFECTS and not enc:
@@ -125,6 +129,18 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
         if effect in ("crash", "scramble") and PROGRAM not in foe.traits:
             return [error(f"{foe.name} isn't a program: only code (an AI, a virus, someone's partner) can be "
                           f"{'crashed' if effect == 'crash' else 'scrambled'}.")]
+    if effect == "ride":
+        from . import backup
+        if state.acting != "partner":
+            return [error(f"Only {state.the_partner.name if state.the_partner else 'a partner'} can go into a "
+                          "machine: they're code.")]
+        if not backup.backing(ch) or backup.body(state):
+            return [error(f"{ch.name} can only go into a machine while backing up" + (
+                " (they're in one already: eject first)." if backup.body(state) else "."))]
+        foe = backup.body_kind(target)
+        if not foe:
+            return [error("Which kind of machine? A drone, a robot, or a heavy machine (a loader, a forklift).")]
+        level = "open"  # (a machine to ride: always one roll, DC 12)
     if enc:
         if not enc.is_player_turn:
             return [error("It's not your turn.")]
@@ -185,7 +201,9 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
                            f"{sys['name']}: {sys['wins']}/{need} successes, not in yet"))
         return events
     if need == 1:
-        return events + [info("   [dim]No luck this time.[/dim]", f"{ch.name} fails to hack {sys['name']}")]
+        return events + [info("   [dim]No luck this time.[/dim]", f"{ch.name} fails to hack {sys['name']} (open "
+                                                              "security: no alarm, nothing locks; they can try "
+                                                              "again" + (" on their next turn)" if enc else ")"))]
     sys["fails"] += 1
     step = sys["fails"] - 1
     if sys["fails"] >= FAILS:
@@ -203,6 +221,9 @@ def _effect(state: GameState, dice: Dice, effect: str, foe, sees_in_dark: list[s
         return _cash(state, dice, sys)
     if not effect or not enc:
         return []
+    if effect == "ride":  # (foe: the kind of machine)
+        from . import backup
+        return backup.ride(state, foe)
     if effect == "lights out":
         from .data.monster_senses import sees_in_dark as dark_sight
         seers = {_key(n) for n in sees_in_dark}  # (the GM's word, for an enemy it made up)
