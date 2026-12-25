@@ -209,14 +209,20 @@ def _effect(state: GameState, dice: Dice, effect: str, foe, sees_in_dark: list[s
     if not effect or not enc:
         return []
     if effect == "lights out":
-        seers = {_key(n) for n in sees_in_dark}
-        hit = [e for e in enc.active_enemies() if _key(e.name) not in seers and "blinded" not in e.conditions]
+        from .data.monster_senses import sees_in_dark as dark_sight
+        seers = {_key(n) for n in sees_in_dark}  # (the GM's word, for an enemy it made up)
+        hit = [e for e in enc.active_enemies() if _key(e.name) not in seers and "blinded" not in e.conditions
+               and not dark_sight(e.kind)]
         for e in hit:
             combat._add_condition(e, "blinded")
             e.flags["lights out"] = ["rounds", enc.round + 1]
         names = ", ".join(e.name for e in hit) or "nobody"
-        return [Event("combat", f"🌑 [b]The lights go out![/b] Blinded until the end of next round: {escape(names)}.",
-                      f"Lights out (hacked): blinded until the end of round {enc.round + 1}: {names}")]
+        seeing = [e.name for e in enc.active_enemies() if e not in hit and "blinded" not in e.conditions]
+        still = f" [dim]({escape(', '.join(seeing))} can see in the dark.)[/dim]" if seeing else ""
+        return [Event("combat", f"🌑 [b]The lights go out![/b] Blinded until the end of next round: {escape(names)}."
+                                + still, f"Lights out (hacked): blinded until the end of round {enc.round + 1}: "
+                                         f"{names}" + (f"; not {', '.join(seeing)} (they see in the dark)" if seeing
+                                                       else ""))]
     if effect == "shut a door":
         foe.range = "far"
         foe.flags["shut out"] = ["hack", 0]

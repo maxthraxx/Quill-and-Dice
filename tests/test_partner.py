@@ -265,3 +265,87 @@ def test_on_the_partners_turn_the_gm_can_still_mean_the_hero(tmp_path):
     hero_hp = s.hero.hp
     gm_tools.dispatch(s, d, "damage_player", {"dice": "2", "reason": "a dart from the dark", "for_partner": False})
     assert s.hero.hp == hero_hp - 2 and s.acting == "partner"
+
+
+# ── Telling it about the partner, their creatures, their turns ──────────────
+
+def test_what_happens_to_the_one_not_being_played_is_told_about_them():
+    from quill.voice import told_about
+    line = "⚠ You are prone. You're on the ground. Attacks against you have advantage. You drop and fall."
+    assert told_about(line, "Wisp", "they/them") == ("⚠ Wisp is prone. They're on the ground. Attacks against "
+                                                       "them have advantage. They drop and fall.")
+    assert told_about(line, "Wisp", "she/her") == ("⚠ Wisp is prone. She is on the ground. Attacks against her "
+                                                     "have advantage. She drops and falls.")
+    assert told_about("Bite vs your AC 12 · HIT", "Wisp", "xe/xem") == "Bite vs Wisp's AC 12 · HIT"
+    assert told_about("You can't move or act.", "Wisp", "she/her") == "Wisp can't move or act."
+
+
+def test_a_monster_going_for_the_partner_tells_it_about_them(tmp_path):
+    from quill import combat
+    s = pair(tmp_path)
+    d, _ = fight(s, 20, 15, 1)
+    goblin = s.encounter.enemies()[0]
+    goblin.range = "close"
+    d.rng.faces[:] = [20] + [6] * 10  # (a hit)
+    with s.acting_as("partner"):
+        events = combat._about_partner(s, combat.monster_turn(s, d, goblin))
+    text = " ".join(e.text for e in events)
+    assert "Wisp's AC" in text and " your " not in text.lower() and s.the_partner.hp < s.the_partner.hp_max
+
+
+def test_on_the_partners_turn_what_the_gm_does_to_the_hero_is_told_about_them(tmp_path):
+    s = pair(tmp_path)
+    d, _ = fight(s, 20, 15, 1)
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")  # (Wisp's turn: the sheet showing is Wisp's)
+    _, events = gm_tools.dispatch(s, d, "set_condition", {"condition": "prone", "active": True, "for_partner": False})
+    text = " ".join(e.text for e in events)
+    assert "prone" in s.hero.conditions and "Mara Vell is prone" in text and "You are" not in text
+
+
+def test_whatever_would_kill_a_hero_only_knocks_a_partner_out(tmp_path):
+    s = pair(tmp_path)
+    with s.acting_as("partner"):
+        events = actions._exhaustion(s, 6)
+        assert s.character.exhaustion == 5 and s.character.hp == 0 and not s.character.death.dead
+        assert any("knocked out" in e.text for e in events)
+        s.character.hp = 5
+        events = actions.drain_max_hp(s, 500, "A wight's Life Drain")
+        assert not s.character.death.dead and s.character.hp == 0 and s.character.hp_max == 1
+        s.character.death.dead = True  # (anything else, ever: never gone for good)
+    assert not s.the_partner.death.dead and s.the_partner.hp == 0
+
+
+def test_the_partners_creatures_fight_right_after_them_and_are_theirs(tmp_path):
+    from quill import combat
+    s = pair(tmp_path)
+    s.the_partner.summons = [{"spell": "giant insect", "name": "Giant Wasp", "kind": "giant insect", "slot": 4,
+                              "choice": "wasp", "hp": 30, "until": None}]
+    d, _ = fight(s, 20, 15, 1)
+    order = [c.id for c in s.encounter.combatants]
+    wasp = next(a for a in s.encounter.allies() if a.name == "Giant Wasp")
+    assert order.index(wasp.id) == order.index("partner") + 1 and wasp.flags["summoned"][2] == "partner"
+    assert s.acting == "hero"
+    combat.damage_ally(s, d, wasp, 500, "fire")
+    assert wasp.status == "dead" and s.the_partner.summons == []
+
+
+def test_until_your_next_turn_means_the_next_turn_of_whoever_did_it(tmp_path):
+    from quill import combat
+    s = pair(tmp_path)
+    d, _ = fight(s, 20, 15, 1)
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")  # (Wisp's turn)
+    goblin = s.encounter.enemies()[0]
+    goblin.hp = goblin.hp_max = 500
+    combat._flag(s, goblin, "dazzle", "end")  # (Color Spray's: until the end of Wisp's next turn)
+    assert goblin.flags["dazzle"][2] == "partner"
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")  # (the goblin's turn, then Mara's)
+    assert s.acting == "hero"
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")  # (the end of Mara's turn doesn't end it)
+    assert s.acting == "partner" and "dazzle" in goblin.flags
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")  # (the end of Wisp's does)
+    assert "dazzle" not in goblin.flags

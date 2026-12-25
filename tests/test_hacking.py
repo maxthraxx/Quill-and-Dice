@@ -116,12 +116,14 @@ def fight(s, *faces, enemies=None):
 
 def test_in_a_fight_a_hack_costs_the_action_and_the_lights_go_out(tmp_path):
     s = game(tmp_path, partner=False)
-    fight(s, 20, 1, 1, enemies=[{"kind": "goblin"}, {"kind": "goblin"}])
+    fight(s, 20, 1, 1, 1, enemies=[{"kind": "bandit"}, {"kind": "bandit"}, {"kind": "goblin"}])
     assert s.encounter.is_player_turn
-    goblins = s.encounter.enemies()
+    goblins = [e for e in s.encounter.enemies() if e.kind == "bandit"]  # (and a goblin: they see in the dark)
     events = hacking.hack(s, rolls(20), "the lights", "open", "lights out", sees_in_dark=[goblins[1].name])
     assert s.encounter.action_used and any("The lights go out" in e.text for e in events)
-    assert "blinded" in goblins[0].conditions and "blinded" not in goblins[1].conditions
+    assert "blinded" in goblins[0].conditions and "blinded" not in goblins[1].conditions  # (the GM's word)
+    goblin = next(e for e in s.encounter.enemies() if e.kind == "goblin warrior")
+    assert "blinded" not in goblin.conditions and any("can see in the dark" in e.text for e in events)
     assert hacking.hack(s, rolls(20), "the lights")[0].kind == "error"  # (no action left)
     d = Dice(Scripted([10] * 80))
     commands.handle(s, d, "/end")  # (round 2, the player's turn)

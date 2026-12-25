@@ -13,7 +13,7 @@ import re
 
 from rich.markup import escape
 
-from . import actions, combat, hacking, journal, naming, rules, stories
+from . import actions, combat, hacking, journal, naming, rules, stories, voice
 from .character import name_key
 from .data import equipment as E
 from .data import items as I
@@ -594,7 +594,8 @@ TOOLS: list[dict] = [
                        "description": "In a fight only: what the hack does once they're in."},
             "target": {"type": "string", "description": "shut_a_door or jam: the enemy's name."},
             "sees_in_dark": {"type": "array", "items": {"type": "string"},
-                             "description": "lights_out: enemies that see in the dark (darkvision): not blinded."},
+                             "description": "lights_out: enemies you made up that see in the dark (the app "
+                                            "knows which SRD monsters do)."},
         }, "required": ["system"]},
     },
     {
@@ -669,10 +670,14 @@ def _dispatch(state: GameState, dice: Dice, name: str, args: dict) -> tuple[str,
     if name == "install_upgrade" and state.the_partner:
         who = "partner"  # (only partners are upgraded)
     was = state.acting
+    playing = turn if enc else was  # (whose "you" the screen is in: the sheet showing)
     state.act_as(who)  # (the GM's tools are the hero's, or the partner's on their turn or when it says for_partner)
+    other = state.character if who != playing and state.the_partner else None
     noted = journal.start(state, dice, "tool", [name, args])
     try:
         events = fn(state, dice, args)
+        if other:  # (it happened to the one the player isn't playing: told about them, not "you")
+            voice.about(events, other.name, other.pronouns)
     except KeyError as e:
         return f"error: missing {e}", [error(f"GM tool {name} failed: missing {e}")]
     except (ValueError, TypeError, AttributeError, IndexError, OverflowError, DiceError) as e:

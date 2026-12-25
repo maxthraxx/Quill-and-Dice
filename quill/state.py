@@ -292,6 +292,13 @@ class GameState:
         self.acting = who
         if self.encounter:  # (and in a fight, their turn's actions, reactions, cover...)
             self.encounter.swap_heroes()
+        mate = self.the_partner
+        if mate and mate.death.dead:  # (a partner is never gone for good, whatever got them: knocked out)
+            mate.death.reset()
+            mate.death.stable = True
+            mate.hp = 0
+            if "unconscious" not in mate.conditions:
+                mate.conditions.append("unconscious")
 
     def follow_turn(self) -> None:
         """In a fight, act as whoever's turn it is: the partner on theirs, the hero otherwise."""

@@ -656,7 +656,7 @@ def drop_concentration(state: GameState, expired: bool = False) -> list[Event]:
                 if cond in m.conditions:
                     m.conditions.remove(cond)
                     released.append(m.name)
-        for flag, (kind, src) in list(m.flags.items()):
+        for flag, (kind, src, *_) in list(m.flags.items()):
             if kind == "spell" and src == spell:
                 if m.flags.pop(flag, None) is None:  # (gone already: freeing a dominated creature)
                     continue
@@ -768,6 +768,10 @@ def drain_max_hp(state: GameState, amount: int, source: str, lasts: str = "until
     ch.hp_max -= amount
     ch.drained += amount
     ch.hp = min(ch.hp, max(0, ch.hp_max))
+    if ch.hp_max <= 0 and state.acting == "partner":  # (a partner is never gone for good: knocked out)
+        ch.drained -= 1 - ch.hp_max
+        ch.hp_max, ch.hp = 1, 0
+        return knock_out_partner(state)
     if ch.hp_max <= 0:
         ch.death.dead = True
         ch.hp = 0
@@ -2014,6 +2018,9 @@ def _exhaustion(state: GameState, delta: int) -> list[Event]:
         ch.conditions.append("exhaustion")
     if not ch.exhaustion and "exhaustion" in ch.conditions:
         ch.conditions.remove("exhaustion")
+    if ch.exhaustion >= 6 and state.acting == "partner":  # (never gone for good: knocked out, at level 5)
+        ch.exhaustion, ch.hp = 5, 0
+        return knock_out_partner(state)
     if ch.exhaustion >= 6:
         ch.death.dead = True
         ch.hp = 0
