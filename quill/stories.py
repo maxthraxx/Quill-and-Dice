@@ -32,6 +32,7 @@ FOLDER = _data_dir() / "stories"  # the player's own (tests point it elsewhere)
 HOW_TO = "how-to-write-a-story.txt"
 FILE_MAX = 40_000  # characters: a story is a guide, not a novel (and it's sent to the GM)
 TITLE_MAX = 80
+ANSWER_MAX = 500  # characters: one possible answer to a mystery (a few sentences)
 
 ATTITUDE_WORDS = {"friendly": "friendly", "indifferent": "indifferent", "neutral": "indifferent",
                   "hostile": "hostile", "unfriendly": "hostile"}
@@ -279,7 +280,7 @@ def _mysteries(body: list[str]) -> list[tuple[str, list[str]]]:
         if "?" in text and (item is None or text.endswith("?") or not out):
             out.append((text[:text.index("?") + 1], []))
         elif item is not None and out:
-            out[-1][1].append(text[:300])
+            out[-1][1].append(text[:ANSWER_MAX])
     return out[:8]
 
 
@@ -470,7 +471,7 @@ def gm_action(state: GameState, dice: Dice, a: dict) -> list[Event]:
     if not s:
         return [error("There's no written story in this game: just tell the story.")]
     if a.get("action") == "decide":
-        q, answer = _plain(str(a.get("question") or "")), _plain(str(a.get("answer") or ""))[:300]
+        q, answer = _plain(str(a.get("question") or "")), _plain(str(a.get("answer") or ""))[:ANSWER_MAX]
         if not answer:
             raise ValueError("give the answer you decide")
         open_ = [m for m in s.get("mysteries", []) if not m["answer"]]

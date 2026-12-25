@@ -144,10 +144,10 @@ def test_the_gm_gets_the_worlds_guide_names_and_what_isnt_in_it():
 def test_a_new_settings_folder_gets_the_examples_once(monkeypatch, tmp_path):
     monkeypatch.setattr(worlds, "EXAMPLES", Path(worlds.__file__).parent / "data" / "settings")
     every = worlds.found()
-    assert [f.world.title for f in every] == ["Fantasy"] and every[0].problems == []
+    assert [f.world.title for f in every] == ["Fantasy", "Solace Bay"] and not any(f.problems for f in every)
     assert (worlds.FOLDER / worlds.HOW_TO).exists()
     shutil.rmtree(worlds.FOLDER / "Fantasy")
-    assert worlds.found() == []  # (deleted: not put back)
+    assert [f.world.title for f in worlds.found()] == ["Solace Bay"]  # (deleted: not put back)
 
 
 def test_a_new_hero_picks_a_setting_then_a_story_then_a_hero(monkeypatch, tmp_path):
@@ -171,13 +171,13 @@ def test_a_new_hero_picks_a_setting_then_a_story_then_a_hero(monkeypatch, tmp_pa
     seen = []
     app = appmod.DungeonApp()
     run(app, [check(lambda a: seen.append((a.screen.title_text, a.screen.body, a.screen.options))),
-              keys("2"),  # The Grey Marches
+              keys("3"),  # The Grey Marches
               check(lambda a: seen.append((a.screen.title_text, a.screen.options))),
               keys("1"),  # a random adventure
               check(lambda a: seen.append((a.screen.title_text, a.screen.body, a.screen.options))),
               keys("1"), name_hero("Mara Vell"), keys("2")])  # (she/her)
     title, body, options = seen[0]
-    assert title == "🌍 Choose a setting" and options[:2] == ["Fantasy", "The Grey Marches"]
+    assert title == "🌍 Choose a setting" and options[:3] == ["Fantasy", "Solace Bay", "The Grey Marches"]
     assert "The Grey Marches: A land of fog and old graves" in body and str(worlds.FOLDER) in body
     assert seen[1] == ("📖 Choose a story", ["A random adventure", "The Fog Bell", "Cancel (start as Thalia Brightwind)"])
     title, body, options = seen[2]

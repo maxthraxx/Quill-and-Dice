@@ -215,8 +215,9 @@ def test_a_new_stories_folder_gets_the_example_once(monkeypatch):
     folder is made, and never again, so one the player deletes stays deleted."""
     monkeypatch.setattr(stories, "EXAMPLES", stories.Path(stories.__file__).parent / "data" / "stories")
     assert not stories.FOLDER.exists()
-    assert [f.path.name for f in stories.found()] == ["the-drowned-bell.md"]  # (found() makes the folder)
-    example = stories.FOLDER / "the-drowned-bell.md"
+    assert [f.path.name for f in stories.found()] == ["the-drowned-bell.md", "the-wexley-case.md"]  # (found()
+    example = stories.FOLDER / "the-drowned-bell.md"  # makes the folder)
     assert example.read_text() == BELL and (stories.FOLDER / stories.HOW_TO).exists()
     example.unlink()
-    assert stories.found() == [] and not example.exists()  # (deleted: not put back)
+    assert [f.path.name for f in stories.found()] == ["the-wexley-case.md"] and not example.exists()  # (deleted:
+    # not put back)
