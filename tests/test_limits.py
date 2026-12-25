@@ -184,7 +184,7 @@ def test_the_app_asks_the_pronouns_then_the_class(monkeypatch, tmp_path):
     look = check(lambda a: seen.append((a.screen.title_text, a.screen.options)))
     run(app, [keys("3"), look, keys("2"),  # (the Grey Marches: no stories for it, so its heroes; the detective)
               look, keys("2"), look, keys("2"), name_hero("Gideon Brandt")])
-    assert seen[0][1][1] == "3 classes: Ruth / Gideon / Rowan"
+    assert seen[0][1][1] == "Gravedigger: Ruth / Gideon / Rowan"
     assert seen[1] == ("👤 Who are they?", ["Ruth Calder (she/her)", "Gideon Brandt (he/him)",
                                             "Rowan Sato (they/them)", "◀ Back"])
     assert seen[2][0] == "⚔ Which class?" and seen[2][1][:3] == ["Cutpurse", "Sellsword", "Hunter"]

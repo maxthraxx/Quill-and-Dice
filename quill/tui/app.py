@@ -1199,12 +1199,12 @@ class DungeonApp(App):
         if self._world and self._world.heroes:
             out = []
             for h in self._world.heroes:
-                classes = h.classes or [h.cls]
-                kind = " or ".join(titled(c) for c in classes)
+                classes = [titled(c) for c in h.classes or [h.cls]]
+                kind = classes[0] if len(classes) == 1 else f"{', '.join(classes[:-1])} or {classes[-1]}"
                 who = f"{titled(h.lineage if h.species == 'elf' and h.lineage else h.species)} {kind}"
                 about = f"{who}, {titled(h.background)}. {h.backstory.split('. ')[0].rstrip('.')}."
                 name = " / ".join(n.split()[0] for n, _ in h.names) if len(h.names) > 1 else h.name
-                out.append((titled(h.cls) if len(classes) == 1 else f"{len(classes)} classes", name, about,
+                out.append((classes[0] if len(classes) == 1 else titled(h.background), name, about,
                             lambda n, h=h, **pick: worlds.make_hero(h, n, **pick)))
             return out
         out = []
