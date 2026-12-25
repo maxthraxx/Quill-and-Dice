@@ -217,7 +217,7 @@ def _systems(saved) -> dict:
         num = (lambda v, top: max(0, min(top, v)) if isinstance(v, int) and not isinstance(v, bool) else 0)
         out[key[:60]] = {"name": s["name"][:60], "level": s["level"], "wins": num(s.get("wins"), need - 1),
                          "fails": num(s.get("fails"), FAILS), "open": s.get("open") is True,
-                         "locked": num(s.get("locked"), 10 ** 6)}
+                         "locked": num(s.get("locked"), 10 ** 6), "cashed": s.get("cashed") is True}
     return dict(list(out.items())[:200])
 
 

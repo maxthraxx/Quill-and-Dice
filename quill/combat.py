@@ -212,6 +212,8 @@ def start_combat(state: GameState, dice: Dice, enemies: list[dict], surprise: st
             n = existing + i + 1
             name = display if count == 1 and existing == 0 else f"{display} {n}"
             m = make_monster(kind, name, f"{kind.replace(' ', '-')}-{n}", custom)
+            if spec.get("program") is True and "program" not in m.traits:  # (code: a hack can crash or scramble it)
+                m.traits.append("program")
             if enc.underwater:  # (no flying underwater)
                 m.fly, m.hover = 0, False
             m.range, m.person = rng, spec.get("person", "") if count == 1 else ""

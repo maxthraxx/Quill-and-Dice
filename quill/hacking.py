@@ -34,10 +34,19 @@ ALARM_GM = ("someone or something on the system has noticed: they're looking",
             "locked out: this system can't be hacked again until tomorrow")
 EFFECTS = {"lights out": "the lights go out: enemies that can't see in the dark are Blinded until the end of the "
                          "next round (your side knew it was coming)",
-           "shut a door": "a door slams shut between you and one enemy: it's cut off, far away, and loses its "
-                          "next turn",
+           "shut a door": "a door slams shut (or a car swerves into the way) between you and one enemy: it's cut "
+                          "off, far away, and loses its next turn",
            "take over": "a turret or drone in the room fights for you for 3 rounds",
-           "jam": "one enemy's gun or program jams: no ranged or program attacks on its next turn"}
+           "jam": "one enemy's gun or program jams: no ranged or program attacks on its next turn",
+           "ram": "a car in the scene drives into one enemy: a Dexterity save against the hacker's DC (8 + INT + "
+                  "their training bonus), 2d10 bludgeoning and knocked prone if it fails, half if it succeeds",
+           "crash": "one enemy program (an AI, a virus, someone's partner) crashes: it loses its next turn",
+           "scramble": "one enemy program is scrambled: on its next turn it attacks one of its own side"}
+# What a hack can do outside a fight that the game itself plays (any other, the GM tells).
+OUTSIDE = {"cash out": "empties a cash machine (an ATM): at least guarded, once each, the money rolled by the app "
+                       "(2d6 x 10 gp, for the hero). It's theft: the bank and the police may come looking"}
+CASH = "2d6"  # x 10 gp, from a cash machine
+PROGRAM = "program"  # (an enemy's trait: code, so a hack can crash or scramble it)
 TURRET_TURNS = 3
 
 
@@ -77,7 +86,7 @@ def describe(sys: dict) -> str:
     if sys.get("locked"):
         return f"{sys['level'].title()} (DC {dc}): locked out until tomorrow"
     if sys.get("open"):
-        return f"{sys['level'].title()} (DC {dc}): you're in"
+        return f"{sys['level'].title()} (DC {dc}): you're in" + (", emptied" if sys.get("cashed") else "")
     bits = [f"{sys['level'].title()} (DC {dc})"]
     if need > 1:
         bits.append(f"{sys['wins']}/{need} successes")
@@ -99,17 +108,23 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
         return [error("Which system? Name it, like \"the door\" or \"the plant's network\".")]
     effect = (effect or "").strip().lower().replace("_", " ")
     effect = {"shut door": "shut a door", "take over turret": "take over", "turret": "take over",
-              "drone": "take over", "jam weapon": "jam", "lights": "lights out"}.get(effect, effect)
-    if effect and effect not in EFFECTS:
-        raise ValueError(f"effect must be one of: {', '.join(EFFECTS)}")
-    if effect and not enc:
+              "drone": "take over", "jam weapon": "jam", "lights": "lights out", "car": "ram",
+              "atm": "cash out", "cash": "cash out"}.get(effect, effect)
+    if effect and effect not in EFFECTS and effect not in OUTSIDE:
+        raise ValueError(f"effect must be one of: {', '.join([*EFFECTS, *OUTSIDE])}")
+    if effect in EFFECTS and not enc:
         effect = ""  # (outside a fight, the GM tells what happens)
+    if effect in OUTSIDE and enc:
+        return [error("Emptying a cash machine takes longer than a turn: after the fight.")]
     foe = None
-    if effect in ("shut a door", "jam"):
+    if effect in ("shut a door", "jam", "ram", "crash", "scramble"):
         from .combat import _named_foe
         foe = _named_foe(enc, target) if target else None
         if not foe:
             return [error(f"Which enemy? ({', '.join(e.name for e in enc.active_enemies())})")]
+        if effect in ("crash", "scramble") and PROGRAM not in foe.traits:
+            return [error(f"{foe.name} isn't a program: only code (an AI, a virus, someone's partner) can be "
+                          f"{'crashed' if effect == 'crash' else 'scrambled'}.")]
     if enc:
         if not enc.is_player_turn:
             return [error("It's not your turn.")]
@@ -124,7 +139,14 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
         if level not in LEVELS:
             raise ValueError(f"name {name}'s security the first time: one of {', '.join(LEVELS)} (the game "
                              "remembers it from then on)")
-        sys = state.systems[key] = {"name": name, "level": level, "wins": 0, "fails": 0, "open": False, "locked": 0}
+        if effect == "cash out" and level == "open":
+            raise ValueError("a cash machine is never open: name its security guarded, secure or fortress")
+        sys = state.systems[key] = {"name": name, "level": level, "wins": 0, "fails": 0, "open": False, "locked": 0,
+                                    "cashed": False}
+    if effect == "cash out" and sys["level"] == "open":
+        return [error(f"{sys['name']} is open security: a cash machine never is, so there's no money in it.")]
+    if effect == "cash out" and sys.get("cashed"):
+        return [error(f"{sys['name']} has been emptied already.")]
     events: list[Event] = []
     if level and level in LEVELS and level != sys["level"]:
         events.append(info(f"[dim]({escape(sys['name'])} is {sys['level'].title()}, as before.)[/dim]",
@@ -139,7 +161,7 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
     if sys["open"] and sys["level"] != "open":  # (they own it: no roll, just the action)
         events.append(info(f"💻 {escape(ch.name)} is already in {escape(sys['name'])}.",
                            f"{ch.name} is already in {sys['name']}: no roll needed"))
-        return events + _effect(state, dice, effect, foe, sees_in_dark or [])
+        return events + _effect(state, dice, effect, foe, sees_in_dark or [], sys)
     parts = bonus(state, ch)
     adv = rules.combine(rules.condition_effect(ch.conditions, "check"), ch.armor_penalty("INT"))
     r, notes = actions.d20_test(state, dice, parts, adv, dc, bless=False, label=f"Hacking check: {sys['name']}",
@@ -157,7 +179,7 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
             events.append(Event("info", f"[#9ece6a]💻 {escape(ch.name)} has control of {escape(sys['name'])}.[/]",
                                 f"{ch.name} hacked {sys['name']} ({sys['level']}): in. Say what it does" + (
                                     "" if effect else " (the story's call)")))
-            return events + _effect(state, dice, effect, foe, sees_in_dark or [])
+            return events + _effect(state, dice, effect, foe, sees_in_dark or [], sys)
         events.append(info(f"   [dim]{sys['wins']}/{need} successes. Keep going.[/dim]",
                            f"{sys['name']}: {sys['wins']}/{need} successes, not in yet"))
         return events
@@ -171,10 +193,13 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
                            f"{sys['name']} alarm, step {sys['fails']}/{FAILS}: {ALARM_GM[step]}")]
 
 
-def _effect(state: GameState, dice: Dice, effect: str, foe, sees_in_dark: list[str]) -> list[Event]:
-    """What a hack in a fight does, once in."""
+def _effect(state: GameState, dice: Dice, effect: str, foe, sees_in_dark: list[str], sys: dict | None = None) \
+        -> list[Event]:
+    """What a hack in a fight does (or a cash machine, after one), once in."""
     from . import combat
     enc = state.encounter
+    if effect == "cash out" and sys:
+        return _cash(state, dice, sys)
     if not effect or not enc:
         return []
     if effect == "lights out":
@@ -201,6 +226,17 @@ def _effect(state: GameState, dice: Dice, effect: str, foe, sees_in_dark: list[s
         foe.flags["jammed"] = ["hack", 0]
         return [Event("combat", f"⚙ [b]{escape(foe.name)}'s weapon jams![/b] No shots or programs on its next turn.",
                       f"{foe.name} is jammed (hacked): no ranged or program attacks on its next turn")]
+    if effect == "ram":
+        return _ram(state, dice, foe)
+    if effect == "crash":
+        foe.flags["crashed"] = ["hack", 0]
+        return [Event("combat", f"💥 [b]{escape(foe.name)} crashes![/b] It loses its next turn.",
+                      f"{foe.name} crashed (hacked program): it loses its next turn")]
+    if effect == "scramble":
+        foe.flags["scrambled"] = ["hack", 0]
+        return [Event("combat", f"🌀 [b]{escape(foe.name)}'s code scrambles![/b] On its next turn it turns on its "
+                                "own side.", f"{foe.name} scrambled (hacked program): on its next turn it attacks "
+                                             "one of its own side")]
     ch = state.character
     n = len(enc.combatants) + 1
     turret = combat.make_monster("turret", "Hacked turret", f"hack-{n}", custom={
@@ -213,12 +249,65 @@ def _effect(state: GameState, dice: Dice, effect: str, foe, sees_in_dark: list[s
                   f"A hacked turret fights for the PC's side for {TURRET_TURNS} of its turns")]
 
 
+def _ram(state: GameState, dice: Dice, foe) -> list[Event]:
+    """A hacked car drives into one enemy: a DEX save against the hacker's DC, 2d10 and prone, or half."""
+    from . import combat
+    ch = state.character
+    dc = 8 + ch.mod("INT") + (ch.prof if trained(state, ch) else 0)
+    events = [Event("combat", f"🚗 [b]A car lurches forward[/b] and rams {escape(foe.name)}!",
+                    f"A hacked car rams {foe.name} (DEX save DC {dc})")]
+    ev, ok = combat._monster_save(dice, foe, "DEX", dc)
+    r = dice.roll("2d10")
+    events += [ev, Event("roll", f"   💥 {r.detail()}" + (" [dim](half: it dived aside)[/dim]" if ok else ""))]
+    events += combat.damage_monster(state, dice, foe, r.total // 2 if ok else r.total, "bludgeoning")
+    if not ok and foe.active and "prone" not in foe.conditions:
+        combat._add_condition(foe, "prone")
+        events.append(Event("combat", f"   {escape(foe.name)} is knocked flat.", f"{foe.name} is knocked prone"))
+    return events
+
+
+def _cash(state: GameState, dice: Dice, sys: dict) -> list[Event]:
+    """A cash machine hacked open: the money (rolled, never the GM's guess), for the hero, once."""
+    r = dice.roll(CASH)
+    gp = r.total * 10
+    sys["cashed"] = True
+    hero = state.hero
+    hero.copper += gp * 100
+    got = naming.money(f"{gp} gp")
+    return [Event("info", f"💰 [b]{escape(sys['name'])} pays out[/b] · {r.detail()} × 10: {escape(got)}, for "
+                          f"{escape(hero.name)}.", f"{sys['name']} emptied: {gp} gp to {hero.name}. It's theft: "
+                                                   "the bank and police may come looking (your call when)")]
+
+
 def hacked_turn(state: GameState, dice: Dice, m) -> list[Event] | None:
-    """An enemy's turn changed by a hack: shut out (it loses it). None when it takes its turn as usual."""
+    """An enemy's turn changed by a hack: shut out or crashed (it loses it), scrambled (it attacks its own side).
+    None when it takes its turn as usual."""
     if m.flags.pop("shut out", None) is not None:
         return [Event("combat", f"[dim]{m.name} is stuck behind the door.[/dim]",
                       f"{m.name} loses its turn (shut out by a hacked door)")]
+    if m.flags.pop("crashed", None) is not None:
+        return [Event("combat", f"[dim]{m.name} is still rebooting.[/dim]",
+                      f"{m.name} loses its turn (crashed by a hack)")]
+    if m.flags.pop("scrambled", None) is not None:
+        return _scrambled(state, dice, m)
     return None
+
+
+def _scrambled(state: GameState, dice: Dice, m) -> list[Event]:
+    """A scrambled program's turn: one attack on one of its own side (one beside it, if it can)."""
+    from . import combat
+    mates = [e for e in state.encounter.active_enemies() if e is not m]
+    if not mates or rules.cannot_act(m.conditions):
+        return [Event("combat", f"[dim]{m.name} glitches, with no one of its own to turn on.[/dim]",
+                      f"{m.name} (scrambled) loses its turn: nobody on its side to attack")]
+    near = [e for e in mates if e.range == m.range] or mates
+    t = near[dice.roll(f"1d{len(near)}").total - 1] if len(near) > 1 else near[0]
+    atk, adv = combat._choose_attack(state, m, m.range == "close" and t.range == "close")
+    if not atk:
+        return [Event("combat", f"[dim]{m.name} glitches, but can't reach {t.name}.[/dim]",
+                      f"{m.name} (scrambled) can't reach {t.name}: turn lost")]
+    return [Event("combat", f"🌀 [#e0af68]{m.name} is scrambled, and turns on {t.name}![/]",
+                  f"{m.name} (scrambled) attacks {t.name}")] + combat._ally_attack(state, dice, m, t, atk, adv)
 
 
 def turret_done(enc, a) -> list[Event]:
@@ -247,7 +336,10 @@ def gm_text(state: GameState) -> str:
              "plant, police), fortress (DC 21, 7 before 3: the city's core). Each failure past open raises the "
              "alarm: noticed, guards coming, locked out until tomorrow; play each step. Outside a fight, tell what "
              "a hack does; in one, it costs the action, a hack there is nearly always of an open thing (one roll), "
-             f"and effect is one of: {effects}. Take over only if there is a turret or drone in the scene."),
+             f"and effect is one of: {effects}. Take over only if there is a turret or drone in the scene, ram "
+             "only if there's a car; crash and scramble only work on an enemy you started with program true (code: "
+             "an AI, a virus, a rival's partner; never a person or an animal). Outside a fight, effect cash out "
+             f"{OUTSIDE['cash out']}; never hand out a cash machine's money yourself."),
              "Trained with the kit: " + (", ".join(rules.titled(h) for h in hackers) if hackers else "no class or "
                                          "background") + ", plus anyone with the Skilled feat's pick or a Hacking "
              "Module. Untrained heroes can still try, with no training bonus."]

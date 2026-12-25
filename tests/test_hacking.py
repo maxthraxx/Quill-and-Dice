@@ -264,3 +264,46 @@ def test_a_new_hero_with_skilled_can_pick_the_hacking_kit():
     assert ch.tools == [hacking.KIT] and ch.skill_profs == before
     twice = build_character("Jo Okafor", "human", "fighter", scores, skilled=["stealth", "arcana", "nature"])
     assert twice.tools == []
+
+
+def test_a_hacked_car_rams_an_enemy(tmp_path):
+    s = game(tmp_path, partner=False)
+    fight(s, 20, 1, enemies=[{"kind": "bandit"}])
+    bandit = s.encounter.enemies()[0]
+    bandit.hp = bandit.hp_max = 40
+    out = hacking.hack(s, rolls(20, 2, 10, 10), "the parked car", "open", "ram", target=bandit.name)
+    text = " ".join(e.text for e in out)  # (the hack, its DEX save fails, 2d10 = 20)
+    assert "rams Bandit" in text and bandit.hp == 20 and "prone" in bandit.conditions and s.encounter.action_used
+
+
+def test_only_programs_crash_or_scramble(tmp_path):
+    s = game(tmp_path, partner=False)
+    fight(s, 20, 1, 1, enemies=[{"kind": "bandit"}, {"kind": "bandit", "program": True, "name": "Virus"}])
+    bandit, virus = s.encounter.enemies()
+    refused = hacking.hack(s, rolls(20), "its core", "open", "crash", target=bandit.name)
+    assert refused[0].kind == "error" and "isn't a program" in refused[0].text and not s.encounter.action_used
+    hacking.hack(s, rolls(20), "the virus", "open", "scramble", target=virus.name)
+    assert "scrambled" in virus.flags
+    bandit.hp = bandit.hp_max = 100
+    events = hacking.hacked_turn(s, Dice(Scripted([20] + [3] * 10)), virus)
+    assert "turns on Bandit" in events[0].text and bandit.hp < 100 and "scrambled" not in virus.flags
+    virus.flags["crashed"] = ["hack", 0]
+    assert "rebooting" in hacking.hacked_turn(s, Dice(), virus)[0].text
+    assert hacking.hacked_turn(s, Dice(), virus) is None  # (the turn after: itself again)
+
+
+def test_a_cash_machine_pays_out_once_and_is_never_open(tmp_path):
+    s = game(tmp_path, partner=False)
+    with pytest.raises(ValueError, match="never open"):
+        hacking.hack(s, rolls(20), "the ATM", "open", "cash out")
+    copper = s.hero.copper
+    for _ in range(2):
+        hacking.hack(s, rolls(20), "the ATM", "guarded", "cash out")
+    out = hacking.hack(s, rolls(20, 6, 6), "the ATM", "guarded", "cash out")  # (the third success: 12 x 10)
+    assert s.hero.copper == copper + 120 * 100 and any("pays out" in e.text for e in out)
+    again = hacking.hack(s, rolls(20), "the ATM", effect="cash out")
+    assert again[0].kind == "error" and "emptied already" in again[0].text
+    s.save()
+    assert GameState.load(s.save_path()).systems["the atm"]["cashed"] is True
+    fight(s, 20, 1)
+    assert hacking.hack(s, rolls(20), "the ATM", effect="cash out")[0].kind == "error"  # (not in a fight)

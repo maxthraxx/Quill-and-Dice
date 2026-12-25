@@ -111,6 +111,9 @@ TOOLS: list[dict] = [
                           "description": "close (default): within reach of the player. far: at a distance, "
                                          "e.g. archers on a ridge. Far enemies shoot if they can."},
                 "custom": CUSTOM_STATS,
+                "program": {"type": "boolean", "description": "Only in a setting with hacking: this enemy is code "
+                                                             "(an AI, a virus, someone's partner), so a hack can "
+                                                             "crash or scramble it."},
             }, "required": ["kind"]}},
             "surprise": {"type": "string", "enum": ["none", "enemies_surprised", "player_surprised"],
                          "description": "Whoever is caught unawares rolls initiative with disadvantage."},
@@ -594,9 +597,12 @@ TOOLS: list[dict] = [
                          "description": "Needed the first time only (the app remembers it): open for one thing "
                                         "(a door, a camera, the lights, a turret, a gun: nearly every hack in a "
                                         "fight), guarded, secure, fortress for networks."},
-            "effect": {"type": "string", "enum": [e.replace(" ", "_") for e in hacking.EFFECTS],
-                       "description": "In a fight only: what the hack does once they're in."},
-            "target": {"type": "string", "description": "shut_a_door or jam: the enemy's name."},
+            "effect": {"type": "string", "enum": [e.replace(" ", "_") for e in [*hacking.EFFECTS, *hacking.OUTSIDE]],
+                       "description": "What the hack does once they're in: in a fight, any but cash_out (ram only "
+                                      "with a car in the scene; crash and scramble only on an enemy started with "
+                                      "program true). Outside a fight, only cash_out (a cash machine); for anything "
+                                      "else, leave it out and tell what happens."},
+            "target": {"type": "string", "description": "shut_a_door, jam, ram, crash or scramble: the enemy's name."},
             "sees_in_dark": {"type": "array", "items": {"type": "string"},
                              "description": "lights_out: enemies you made up that see in the dark (the app "
                                             "knows which SRD monsters do)."},
