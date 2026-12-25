@@ -210,7 +210,10 @@ TOOLS: list[dict] = [
     },
     {
         "name": "player_action",
-        "description": "Other things the player does on their turn: dodge, hide (DC 15 Stealth; only when they're heavily obscured "
+        "description": "Other things the player does on their turn: reload (a gun with shots, like a shotgun or "
+                       "handgun: only a Bonus Action, so they can reload and still shoot that turn; the app counts "
+                       "the shots and says when it's empty), dodge, hide (DC 15 Stealth; only when they're heavily "
+                       "obscured "
                        "or behind solid cover and out of every enemy's sight), escape (break a "
                        "grapple or web, pull off an attached stirge, put out the flames on a burning player: "
                        "they drop prone and roll, or stanch an infernal wound: a Medicine check), and features: "
@@ -234,7 +237,8 @@ TOOLS: list[dict] = [
                        "long rest: Large for 10 minutes; target 'end' to change back). "
                        "The app checks uses, spends the right action and rolls everything.",
         "input_schema": {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["dodge", "hide", "escape", "dash", "disengage", "second_wind",
+            "action": {"type": "string", "enum": ["dodge", "hide", "escape", "dash", "disengage", "reload",
+                                                  "second_wind",
                                                   "action_surge", "steady_aim", "adrenaline_rush", "breath_weapon",
                                                   "divine_spark", "turn_undead", "preserve_life", "clouds_jaunt",
                                                   "rage", "reckless_attack", "divine_smite", "lay_on_hands",
@@ -245,7 +249,9 @@ TOOLS: list[dict] = [
                                                   "wholeness_of_body", "magical_cunning", "large_form"]},
             "target": {"type": "string", "description": "Enemy for breath_weapon; enemy or companion for "
                                                         "divine_spark; who lay_on_hands heals (none: the player); the beast for "
-                                                        "wild_shape; enemies for lands_aid; who gets bardic_inspiration."},
+                                                        "wild_shape; enemies for lands_aid; who gets "
+                                                        "bardic_inspiration; "
+                                                        "the gun for reload (none: the one in hand)."},
             "amount": {"type": "integer", "description": "Optional: HP to restore with lay_on_hands; the slot level "
                                                         "for slot_to_points and points_to_slot."},
         }, "required": ["action"]},
@@ -1349,6 +1355,8 @@ def _player_attack(state, dice, a):
 
 def _player_action(state, dice, a):
     act = a["action"].replace("_", " ")
+    if act == "reload":  # (a gun: a Bonus Action; target names the gun, or the one in hand)
+        return combat.reload(state, a.get("target") or "")
     if act == "escape":
         return combat.escape(state, dice)
     if act == "breath weapon":

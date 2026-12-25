@@ -172,6 +172,7 @@ class Character:
     item_hp: int = 0  # max HP an item's Constitution gives (an Amulet of Health), taken off again without it
     potions: dict[str, int] = field(default_factory=dict)  # potion effects on you -> game clock minute they end
     regen_at: int = -1  # game clock of the last tick of a Ring of Regeneration (-1: none worn)
+    fired: dict[str, int] = field(default_factory=dict)  # shots fired from each gun since it was last reloaded
     charges: dict[str, int] = field(default_factory=dict)  # charges left in a magic item, by inventory name (full
     # if missing); "item: spell" for a spell it casts once a day; "wind fan" counts uses since dawn
     # ("haste", "giant strength (hill)", "resistance (fire)": see items.POTION_EFFECTS)
@@ -876,7 +877,10 @@ class Character:
         if bg.get("tool"):
             trained += f"; tools: {bg['tool']}"
         lines.append(trained + ".")
-        worn = [f"{t(self.weapon)} in hand" if self.weapon else "no weapon in hand",
+        from .weapons import magazine, shots_left
+        loaded = f" ({shots_left(self, self.weapon)}/{magazine(self.weapon)} shots)" if self.weapon and magazine(
+            self.weapon) else ""
+        worn = [f"{t(self.weapon)} in hand{loaded}" if self.weapon else "no weapon in hand",
                 f"{t(self.armor)} armor" if self.armor else "no armor"]
         if self.shield:
             worn.append("shield")
@@ -1009,6 +1013,8 @@ class Character:
         self.tools = [x for x in dict.fromkeys(self.tools) if x in TOOLS][:3 if "skilled" in self.feats else 0]
         most -= len(self.tools)  # (Skilled's picks: skills or tools)
         self.skill_profs = [sk for sk in dict.fromkeys(self.skill_profs) if sk in rules.SKILLS][:most]
+        self.fired = {g: max(0, min(int(n), E.WEAPONS[g]["reload"])) for g, n in self.fired.items()
+                      if g in E.WEAPONS and E.WEAPONS[g].get("reload") and isinstance(n, int) and n > 0}
         ups = [upgrade_of(u) for u in dict.fromkeys(self.upgrades)]
         self.upgrades = [k if k == "hacking module" else f"{k} ({s})" for k, s in (u for u in ups if u)][:slots(self)]
         # Only conditions and weapons the game knows (the screen looks each one up, and shows their names)

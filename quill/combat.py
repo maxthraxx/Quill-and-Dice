@@ -309,6 +309,8 @@ def end_combat(state: GameState, outcome: str = "victory", award_xp: bool = True
         return []
     partner_done = _partner_fight_over(state, outcome) if state.the_partner else []
     state.act_as("hero")  # (the rest of the fight's end is the hero's: the partner's is done)
+    if W.reload_all(state.character):  # (time to reload, now it's quiet)
+        partner_done.append(info("[dim]You reload.[/dim]", "PC reloads their guns after the fight"))
     ch = state.character
     aftermath: list[Event] = partner_done + free_swallowed(state, "You struggle free of the creature that swallowed "
                                                                   "you.")
@@ -521,6 +523,7 @@ def _partner_fight_over(state: GameState, outcome: str) -> list[Event]:
             if not ch.weapon:
                 ch.weapon = enc.thrown[0]
         ch.concentration_turn = None
+        W.reload_all(ch)
         if ch.hp > 0:
             events += actions.stand_up(state)
     return events
@@ -5756,6 +5759,8 @@ def player_attack(state: GameState, dice: Dice, target: str | None = None, weapo
     ammo = w.get("ammo")
     if ammo and not W.ammo_left(ch, ammo):
         return [error(f"You're out of {ammo}!")]
+    if W.magazine(wname) and not W.shots_left(ch, wname):
+        return [error(f"Your {titled(wname)} is empty: /reload it (a Bonus Action).")]
 
     err = _spend(state, "attack")
     if err:
@@ -5763,6 +5768,7 @@ def player_attack(state: GameState, dice: Dice, target: str | None = None, weapo
     shot = W.pick_ammo(ch, ammo, t) if ammo else ""
     if shot:
         ch.remove_item(shot)
+    W.fire(ch, wname)  # (a gun: one shot fewer in it)
     if thrown and w.get("throw_cost"):  # (a Hammer of Thunderbolts: a charge to hurl it)
         ch.charges[wname] = ch.charges_left(wname) - w["throw_cost"]
     if thrown and not w.get("returns"):
@@ -6029,6 +6035,8 @@ def _light_extra_attack(state: GameState, dice: Dice, t: Combatant, weapon: str 
     ammo = w.get("ammo")
     if ammo and not W.ammo_left(ch, ammo):
         return [error(f"You're out of {ammo}!")]
+    if W.magazine(wname) and not W.shots_left(ch, wname):
+        return [error(f"Your {titled(wname)} is empty: /reload it (a Bonus Action).")]
     nick = ch.has_mastery(wname) and w["mastery"] == "nick" and enc.attack_action
     if nick and "sluggish" in ch.conditions:  # (Nick's attack is part of the Attack action: Slow allows one)
         return [error("You're under a Slow spell: only one attack when you take the Attack action.")]
@@ -6040,6 +6048,7 @@ def _light_extra_attack(state: GameState, dice: Dice, t: Combatant, weapon: str 
     shot = W.pick_ammo(ch, ammo, t) if ammo else ""
     if shot:
         ch.remove_item(shot)
+    W.fire(ch, wname)
     if thrown and not w.get("returns"):
         ch.remove_item(wname)
         enc.thrown.append(wname)
@@ -7403,6 +7412,33 @@ def hide_problem(state: GameState, gm: bool = False) -> str | None:
         return ("You can't hide with an enemy right next to you watching. Get away first (/disengage, then "
                 "/move away), or tell the GM how you break its line of sight.")
     return None
+
+
+def reload(state: GameState, name: str = "") -> list[Event]:
+    """Reload a gun (the one in hand, or the one named): a Bonus Action in a fight, free outside one."""
+    ch, enc = state.character, state.encounter
+    guns = [i.name for i in ch.inventory if W.magazine(i.name)]
+    if name:
+        real = naming.real(name, "gear")
+        gun = next((g for g in guns if g == real or E.split_magic(g)[0] == E.split_magic(real)[0]), None)
+    else:
+        gun = ch.weapon if W.magazine(ch.weapon) else (guns[0] if len(guns) == 1 else None)
+    if not gun:
+        return [error("Reload which gun? " + (f"({', '.join(titled(g) for g in guns)})" if guns else
+                                              "You have no gun that reloads."))]
+    if W.shots_left(ch, gun) == W.magazine(gun):
+        return [error(f"Your {titled(gun)} is full ({W.magazine(gun)} shots).")]
+    ammo = (E.weapon(gun) or {}).get("ammo")
+    if ammo and not W.ammo_left(ch, ammo):
+        return [error(f"You have no {ammo} left to load.")]
+    if enc:
+        err = _spend(state, "bonus")
+        if err:
+            return [error(err)]
+    W.reload_gun(ch, gun)
+    how = " [dim](a Bonus Action)[/dim]" if enc else ""
+    return [Event("combat" if enc else "info", f"🔄 You reload your {titled(gun)}: {W.magazine(gun)} shots.{how}",
+                  f"PC reloads their {gun} ({W.magazine(gun)} shots)" + (", a bonus action" if enc else ""))]
 
 
 def take_action(state: GameState, dice: Dice, kind: str, gm: bool = False) -> list[Event]:

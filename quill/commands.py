@@ -85,6 +85,10 @@ def help_text(ch, who: str = "<name>") -> str:
     if ch.cls == "wizard":
         lines.append("  [b #7aa2f7]/copy spell scroll (fireball)[/]   Copy a scroll into your spellbook (2 h, 50 GP "
                      "a level)")
+    from .weapons import magazine
+    if any(magazine(i.name) for i in ch.inventory):
+        lines.append("  [b #7aa2f7]/reload[/]                Fill your gun again   [dim](a Bonus Action in a "
+                     "fight)[/dim]")
     world = naming.current() or {}
     if world.get("partner"):
         lines.append("  [b #7aa2f7]/partner[/]               Play your partner, or your hero again   [dim](F3 does it "
@@ -451,6 +455,11 @@ def c_spare(state, dice, arg):
                           if enc.spare else "⚔ You fight to kill again.",
                           "PC fights to knock foes out, not kill" if enc.spare else "PC fights to kill again")],
                    narrate=False)
+
+
+def c_reload(state, dice, arg):
+    """/reload [gun]: fill a gun again (a Bonus Action in a fight)."""
+    return _combat_outcome(state, combat.reload(state, arg.strip()))
 
 
 def c_dodge(state, dice, arg):
@@ -1368,7 +1377,7 @@ COMMANDS = {
     "ideas": c_ideas, "inventory": c_inventory, "skills": c_skills, "copy": c_copy, "settings": c_settings,
     "abilities": c_abilities, "quests": c_quests, "attune": c_attune, "unattune": c_unattune, "order": c_order,
     "party": c_party, "ready": c_ready, "control": c_control, "story": c_story, "partner": c_partner,
-    "hack": c_hack, "install": c_install,
+    "hack": c_hack, "install": c_install, "reload": c_reload,
 }
 # Commands that work on a companion's turn that the player is playing (with the look-ups while rolling).
 PLAYING = {"attack", "end", "ready", "order", "party", "control", "people", "help"}

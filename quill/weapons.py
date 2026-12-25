@@ -5,6 +5,7 @@ staff or rod fought with); combat._resolve_player_attack calls in here at each s
 from __future__ import annotations
 
 from . import actions, rules
+from .data import equipment as E
 from .data import items as I
 from .dice import Dice
 from .encounter import Combatant
@@ -591,3 +592,35 @@ def deflect(state: GameState, total: int, ac: int, crit: bool) -> int:
     enc.reaction_used = True
     ch.charges[f"{found[0]}: deflect"] = 0
     return bonus
+
+
+# ── Guns: Reload N ──────────────────────────────────────────────────────────
+
+def magazine(wname: str | None) -> int:
+    """How many shots a gun holds (its Reload N), or 0 for anything else."""
+    return int((E.weapon(wname or "") or {}).get("reload", 0))
+
+
+def shots_left(ch, wname: str) -> int:
+    n = magazine(wname)
+    return n - min(n, ch.fired.get(E.split_magic(wname)[0], 0))
+
+
+def fire(ch, wname: str) -> None:
+    if magazine(wname):
+        base = E.split_magic(wname)[0]
+        ch.fired[base] = ch.fired.get(base, 0) + 1
+
+
+def reload_gun(ch, wname: str) -> int:
+    """Fill a gun again: the shots it took."""
+    took = magazine(wname) - shots_left(ch, wname)
+    ch.fired.pop(E.split_magic(wname)[0], None)
+    return took
+
+
+def reload_all(ch) -> list[str]:
+    """After a fight, there's time to reload every gun: the ones reloaded."""
+    done = [g for g in ch.fired if ch.fired[g]]
+    ch.fired.clear()
+    return done

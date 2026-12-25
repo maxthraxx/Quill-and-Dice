@@ -10,10 +10,12 @@ import re
 from .. import naming
 
 
-def _w(damage, dtype, cat, props, mastery, ammo=None, versatile=None):
+def _w(damage, dtype, cat, props, mastery, ammo=None, versatile=None, reload=None):
     w = {"damage": damage, "type": dtype, "cat": cat, "props": props, "mastery": mastery}
     if ammo:
         w["ammo"] = ammo
+    if reload:
+        w["reload"] = reload  # (a gun: Reload N, the shots it holds; reloading is a Bonus Action)
     if versatile:
         w["versatile"] = versatile
     return w
@@ -64,6 +66,16 @@ WEAPONS: dict[str, dict] = {
     "longbow":        _w("1d8", "piercing", "martial", ["ranged", "heavy", "two-handed"], "slow", ammo="arrows"),
     "musket":         _w("1d12", "piercing", "martial", ["ranged", "loading", "two-handed"], "slow", ammo="bullets"),
     "pistol":         _w("1d10", "piercing", "martial", ["ranged", "loading"], "vex", ammo="bullets"),
+    # Guns, for a setting that has them (not in the SRD: the game's own, balanced against its bows and muskets).
+    # Each holds Reload N shots; once they're spent, /reload (a Bonus Action) fills it again from your bullets.
+    "handgun":        _w("1d8", "piercing", "simple", ["ranged", "light"], "vex", ammo="bullets", reload=15),
+    "revolver":       _w("1d10", "piercing", "martial", ["ranged"], "vex", ammo="bullets", reload=6),
+    "rifle":          _w("1d12", "piercing", "martial", ["ranged", "heavy", "two-handed"], "slow", ammo="bullets",
+                         reload=5),
+    "shotgun":        _w("2d6", "piercing", "martial", ["ranged", "heavy", "two-handed"], "push", ammo="bullets",
+                         reload=2),
+    "automatic rifle": _w("1d10", "piercing", "martial", ["ranged", "heavy", "two-handed"], "graze",
+                          ammo="bullets", reload=30),
 }
 
 VERSATILE = {k: w["versatile"] for k, w in WEAPONS.items() if "versatile" in w}
@@ -269,6 +281,8 @@ def describe(name: str) -> str:
             bits.append(f"{w['versatile']} with both hands")
         if "ranged" in w["props"] or w.get("ammo"):
             bits.append(f"shoots {w.get('ammo', 'ammunition')}")
+        if w.get("reload"):
+            bits.append(f"holds {w['reload']} shots (/reload, a Bonus Action)")
         return f"{magic.capitalize() or ''}{'weapon' if magic else 'Weapon'}: {w['damage']} {w['type']} damage" + (
             f"; {', '.join(bits)}" if bits else "")
     a = armor(name)

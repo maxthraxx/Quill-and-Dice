@@ -45,6 +45,7 @@ from .. import (
     updates,
     worlds,
 )
+from .. import weapons as W
 from ..character import (
     BACKSTORY_MAX,
     PREMADES,
@@ -322,6 +323,9 @@ class SidePanel(VerticalScroll):
             equipped = item.name in (c.weapon, c.armor) or (item.name == "shield" and c.shield)
             qty = f" ×{item.qty}" if item.qty > 1 else ""
             eq = " [#e0af68](equipped)[/]" if equipped else ""
+            mag = W.magazine(item.name)  # (a gun: the shots left in it)
+            shots = W.shots_left(c, item.name) if mag else 0
+            eq += (f" [{'#f7768e' if not shots else 'dim'}]{shots}/{mag} shots[/]" if mag else "")
             yield Static(f"{ICONS[kind]} {escape(titled(item.name))}[dim]{qty}[/dim]{eq}", classes="row")
         yield Static(f"[dim]💰 {c.gold_str}[/dim]", classes="row")
 

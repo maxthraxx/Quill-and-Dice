@@ -1,0 +1,93 @@
+"""Guns: each holds Reload N shots, the game counts them, and /reload (a Bonus Action in a fight) fills it again
+from your bullets. After a fight there's time to reload them all."""
+
+from quill import combat, commands, gm_tools
+from quill import weapons as W
+from quill.character import premade
+from quill.data import equipment as E
+from quill.dice import Dice
+from quill.state import GameState
+from tests.test_engine import Scripted
+
+
+def armed(gun="shotgun", bullets=20):
+    s = GameState(premade(), location="Test")  # (a ranger: trained with martial weapons)
+    ch = s.character
+    ch.add_item(gun)
+    if bullets:
+        ch.add_item("bullets", bullets)
+    ch.weapon = gun
+    return s
+
+
+def fight(s):
+    d = Dice(Scripted([20, 1] + [12] * 200))  # (initiative: the hero first)
+    combat.start_combat(s, d, [{"kind": "goblin", "range": "far"}])
+    gob = s.encounter.enemies()[0]
+    gob.hp = gob.hp_max = 500  # (it stands up to a few shots)
+    return d, gob
+
+
+def test_the_guns_and_what_they_hold():
+    assert {g: E.WEAPONS[g]["reload"] for g in E.WEAPONS if E.WEAPONS[g].get("reload")} == {
+        "handgun": 15, "revolver": 6, "rifle": 5, "shotgun": 2, "automatic rifle": 30}
+    assert "holds 15 shots (/reload, a Bonus Action)" in E.describe("handgun")
+    assert W.magazine("rifle +1") == 5 and W.magazine("pistol") == 0 and W.magazine("longbow") == 0
+
+
+def test_a_gun_runs_dry_and_reloading_takes_the_bonus_action():
+    s = armed()
+    ch = s.character
+    d, _ = fight(s)
+    commands.handle(s, d, "/attack goblin")
+    assert W.shots_left(ch, "shotgun") == 1 and ch.find_item("bullets").qty == 19
+    commands.handle(s, d, "/end")
+    commands.handle(s, d, "/attack goblin")
+    assert W.shots_left(ch, "shotgun") == 0
+    commands.handle(s, d, "/end")
+    out = commands.handle(s, d, "/attack goblin")
+    assert out.events[0].kind == "error" and "empty: /reload" in out.events[0].text
+    out = commands.handle(s, d, "/reload")
+    assert "reload your Shotgun: 2 shots" in out.events[0].text and s.encounter.bonus_used
+    assert W.shots_left(ch, "shotgun") == 2
+    commands.handle(s, d, "/attack goblin")  # (the action's still free: reload, then shoot)
+    assert W.shots_left(ch, "shotgun") == 1
+    assert commands.handle(s, d, "/reload").events[0].kind == "error"  # (no bonus action left)
+
+
+def test_reloading_needs_bullets_and_a_gun_that_isnt_full():
+    s = armed(bullets=0)
+    s.character.fired["shotgun"] = 2
+    out = commands.handle(s, Dice(), "/reload")
+    assert out.events[0].kind == "error" and "no bullets left" in out.events[0].text
+    s = armed()
+    assert "is full" in commands.handle(s, Dice(), "/reload").events[0].text
+    s.character.fired["shotgun"] = 1
+    out = commands.handle(s, Dice(), "/reload")  # (outside a fight: no action needed)
+    assert "Bonus Action" not in out.events[0].text and W.shots_left(s.character, "shotgun") == 2
+    s.character.weapon = "longbow"
+    assert "no gun" not in commands.handle(s, Dice(), "/reload shotgun").events[0].text  # (named: full)
+    lone = GameState(premade())
+    assert "no gun that reloads" in commands.handle(lone, Dice(), "/reload").events[0].text
+
+
+def test_after_a_fight_every_gun_is_reloaded():
+    s = armed("handgun")
+    d, _ = fight(s)
+    commands.handle(s, d, "/attack goblin")
+    assert W.shots_left(s.character, "handgun") == 14
+    events = combat.end_combat(s, "victory")
+    assert W.shots_left(s.character, "handgun") == 15 and any("You reload" in e.text for e in events)
+
+
+def test_shots_are_saved_and_the_gm_sees_them():
+    s = armed("revolver")
+    s.character.fired = {"revolver": 4, "longbow": 3, "rifle": 99, "nonsense": 1}
+    s.character.sanitize()
+    assert s.character.fired == {"revolver": 4, "rifle": 5}
+    assert "Revolver in hand (2/6 shots)" in s.character.gm_sheet()
+    back = GameState.from_dict(s.to_dict())
+    assert back.character.fired == {"revolver": 4, "rifle": 5}
+    gm_tools.dispatch(s, Dice(), "player_action", {"action": "reload"})
+    assert W.shots_left(s.character, "revolver") == 6
+    assert "/reload" in commands.help_text(s.character) and "/reload" not in commands.help_text(premade())
