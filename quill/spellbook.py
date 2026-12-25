@@ -7,7 +7,7 @@ species, feat or Divine Domain don't count against the limits.
 
 from __future__ import annotations
 
-from . import actions
+from . import actions, naming
 from .data import classes as C
 from .data import equipment as E
 from .data import origins as O
@@ -88,7 +88,7 @@ def known(ch) -> tuple[int, int]:
 def choices(ch, cantrip: bool) -> list[str]:
     """Spells this hero could learn now, highest level first."""
     top = max_level(ch)
-    out = [s for s in S.CLASS_SPELLS.get(ch.cls, []) if s not in ch.spells
+    out = [s for s in S.CLASS_SPELLS.get(ch.cls, []) if s not in ch.spells and not naming.gone("spell", s)
            and (S.SPELLS[s]["level"] == 0 if cantrip else 1 <= S.SPELLS[s]["level"] <= top)]
     return sorted(out, key=lambda s: -S.SPELLS[s]["level"])
 
@@ -215,6 +215,8 @@ def copy_spell(state: GameState, spell: str, source: str, free: bool = False) ->
         return [error("Copying a spell takes hours: not during a fight.")]
     if not key:
         return [error(f"Unknown spell '{spell}'.")]
+    if naming.gone("spell", key):
+        return [error(f"{titled(key)} isn't in this world (the setting leaves it out).")]
     sp = S.SPELLS[key]
     if key in ch.spells:
         return [error(f"{titled(key)} is already in your spellbook.")]

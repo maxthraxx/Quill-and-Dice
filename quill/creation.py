@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import partial
 
-from . import rules
+from . import naming, rules
 from .character import (
     PREMADES,
     PRONOUNS,
@@ -105,13 +105,19 @@ def flip_label(page: int, count: int) -> str | None:
     return "More ▶" if page < count - 1 else f"◀ The first {PER_PAGE}"
 
 
+def _blurb(kind: str, key: str, blurbs: dict[str, str]) -> str:
+    """What the list says about a class or species: in a setting, its note there if it has one."""
+    return naming.note(kind, key) or blurbs[key]
+
+
 def _class(c: dict, ask: Ask, _name: AskName) -> bool:
-    book = pages(list(PREMADES))
+    book = pages([cls for cls in PREMADES if not naming.gone("class", cls)])
     page = next((n for n, p in enumerate(book) if c.get("cls") in p), 0)
     while True:
         order = book[page]
         flip = flip_label(page, len(book))
-        body = "\n\n".join(f"{i}. {titled(cls)}: {CLASS_BLURBS[cls]}" for i, cls in enumerate(order, 1))
+        body = "\n\n".join(f"{i}. {titled(cls)}: {_blurb('class', cls, CLASS_BLURBS)}"
+                           for i, cls in enumerate(order, 1))
         i = _pick(ask, "⚔ Build your hero: class", body, [titled(cls) for cls in order] + ([flip] if flip else []))
         if i is None:
             return False
@@ -124,8 +130,9 @@ def _class(c: dict, ask: Ask, _name: AskName) -> bool:
 
 def _species(c: dict, ask: Ask, _name: AskName) -> bool:
     while True:
-        order = list(O.SPECIES)
-        body = "\n\n".join(f"{i}. {titled(sp)}: {SPECIES_BLURBS[sp]}" for i, sp in enumerate(order, 1))
+        order = [sp for sp in O.SPECIES if not naming.gone("species", sp)]
+        body = "\n\n".join(f"{i}. {titled(sp)}: {_blurb('species', sp, SPECIES_BLURBS)}"
+                           for i, sp in enumerate(order, 1))
         i = _pick(ask, "🧝 Species", body, [titled(sp) for sp in order])
         if i is None:
             return False
@@ -139,6 +146,13 @@ def _species(c: dict, ask: Ask, _name: AskName) -> bool:
 def _lineage(ask: Ask, sp: str) -> str | None | bool:
     """The species' lineage or ancestry, None if it has none, or False to go back to the species list."""
     data = O.SPECIES[sp]
+    every = list(data.get("lineages") or data.get("ancestries") or data.get("legacies") or [])
+    allowed = naming.lineages(sp, every)
+    if len(allowed) == 1 and len(every) > 1:  # (a setting with just one kind of elf: no question)
+        return allowed[0]
+    if allowed != every:
+        i = _pick(ask, "🌿 Which kind?", f"Which {titled(sp)}?", [titled(o) for o in allowed])
+        return False if i is None else allowed[i]
     if sp == "dragonborn":
         kinds = list(BREATH)
         i = _pick(ask, "🐉 Draconic ancestry", "What does your breath weapon do? You also resist that damage.",
@@ -168,7 +182,7 @@ def _lineage(ask: Ask, sp: str) -> str | None | bool:
 
 
 def _background(c: dict, ask: Ask, _name: AskName) -> bool:
-    order = list(O.BACKGROUNDS)
+    order = [bg for bg in O.BACKGROUNDS if not naming.gone("background", bg)]
     lines = []
     for i, bg in enumerate(order, 1):
         b = O.BACKGROUNDS[bg]

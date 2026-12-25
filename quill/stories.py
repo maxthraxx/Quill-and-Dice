@@ -65,6 +65,7 @@ class Story:
     stop: bool | None = None
     guide: str = ""  # everything else, as written, for the GM
     file: str = ""
+    setting: str = ""  # the setting it's written for ("" is Fantasy)
 
     @property
     def levels_text(self) -> str:
@@ -166,7 +167,10 @@ def parse(text: str, file: str = "") -> tuple[Story | None, list[str]]:
     blurb = []
     for line in intro:
         m = re.match(r"\s*levels?\s*[:=]\s*(\d+)\s*(?:[-–to]+\s*(\d+))?", _plain(line), re.IGNORECASE)
-        if m:
+        setting = re.match(r"\s*setting\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
+        if setting:
+            story.setting = re.sub(r"\s*\(.*$", "", setting.group(1)).strip(" .")[:TITLE_MAX]
+        elif m:
             lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
             if not 1 <= lo <= hi <= 20:
                 problems.append(f"Levels: \"{line.strip()}\" should be levels from 1 to 20, like \"Levels: 1-3\".")
@@ -279,6 +283,13 @@ def _mysteries(body: list[str]) -> list[tuple[str, list[str]]]:
     return out[:8]
 
 
+def fits(story: Story, world) -> bool:
+    """Whether a story is written for this setting (a worlds.World, or None for plain Fantasy). One that doesn't
+    say is a Fantasy story."""
+    want = (world.title if world else "Fantasy").lower()
+    return (story.setting or "Fantasy").lower() == want
+
+
 # ── Finding them ─────────────────────────────────────────────────────────────
 
 @dataclass
@@ -334,6 +345,7 @@ own. Or write one from scratch like this:
 # The title of your story
 One or two sentences for the list: what the story is about.
 Levels: 1-3
+Setting: Fantasy   (the setting it's written for: leave this line out for Fantasy)
 
 ## Start
 Place: where the hero starts, like "Millbrook, a fishing village"

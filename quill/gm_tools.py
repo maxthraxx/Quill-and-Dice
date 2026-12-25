@@ -13,7 +13,7 @@ import re
 
 from rich.markup import escape
 
-from . import actions, combat, journal, rules, stories
+from . import actions, combat, journal, naming, rules, stories
 from .character import name_key
 from .data import equipment as E
 from .data import items as I
@@ -894,6 +894,14 @@ def new_reply(state: GameState) -> None:
     state.replies += 1
 
 
+def _not_in_world(item: str) -> bool:
+    """A setting leaves this out: the item, the magic item it is, or the spell on its scroll."""
+    magic = I.find(item)
+    spell = E.scroll_spell(item)
+    return (naming.gone("gear", E.split_magic(item)[0]) or naming.gone("gear", item)
+            or bool(magic and naming.gone("gear", magic[0])) or bool(spell and naming.gone("spell", spell)))
+
+
 def _change_inventory(state, dice, a):
     ch = state.character
     events = []
@@ -904,6 +912,8 @@ def _change_inventory(state, dice, a):
     if item and qty > 0:
         if E.split_magic(item)[1] > MAGIC_BONUS_CAP:
             return [error(f"+{MAGIC_BONUS_CAP} is the best magic bonus there is: '{item}' can't be given.")]
+        if _not_in_world(item):
+            return [error(f"'{item}' isn't in this world (the setting leaves it out): give something else.")]
         found_item = I.find(item)
         kinds = I.unrolled_kinds(item)
         kinds = [k for k in kinds if I.RARITY_LEVEL[I.rarity(f"{item} ({k})")] <= ch.level] or kinds

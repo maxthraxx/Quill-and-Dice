@@ -156,6 +156,9 @@ def start_combat(state: GameState, dice: Dice, enemies: list[dict], surprise: st
         if not kind:
             known = ", ".join(sorted(M.MONSTERS))
             return [error(f"Unknown monster '{spec.get('kind')}'. Known: {known}. Or pass custom stats.")]
+        if not custom and naming.gone("monster", kind):
+            return [error(f"There are no {M.MONSTERS[kind]['name']}s in this world (the setting leaves them out): "
+                          "use another creature.")]
         if custom and custom.get("damage") is not None:
             try:
                 parse_dice(str(custom["damage"]))

@@ -13,6 +13,9 @@ _SHOWN: dict[str, str] = {}  # D&D name (lower case) -> the world's name, as its
 _REAL: dict[str, dict[str, str]] = {}  # kind -> the world's name (lower case) -> D&D name
 _GONE: dict[str, set[str]] = {}  # kind -> D&D names not in this world
 _MONEY: dict[str, str] = {}  # "gp" / "sp" / "cp" -> the world's name for it
+_NOTES: dict[tuple[str, str], str] = {}  # (kind, D&D name) -> the setting's note on it
+_LINEAGES: dict[str, list[str]] = {}  # species -> the only lineages in this world
+_WORLD: list[dict | None] = [None]  # the world in use, as given to use()
 KINDS = ("class", "species", "background", "gear", "spell", "monster")
 
 
@@ -22,18 +25,29 @@ def clean(text: str) -> str:
 
 def use(world: dict | None) -> None:
     """Play in this world (a GameState.world dict), or in plain Fantasy for {} / None."""
+    _WORLD[0] = world
     _SHOWN.clear()
     _REAL.clear()
     _GONE.clear()
     _MONEY.clear()
+    _NOTES.clear()
+    _LINEAGES.clear()
     for r in (world or {}).get("renames", []):
         _SHOWN[r["old"]] = r["new"]
+        if r.get("note"):
+            _NOTES[(r["kind"], r["old"].split(" (")[0])] = r["note"]
         _REAL.setdefault(r["kind"], {})[clean(r["new"])] = r["old"]
         for extra in r.get("also", []):  # ("leather armor" as well as "leather"; "wood elf" for "elf (wood elf)")
             _SHOWN.setdefault(extra, r["new"])
     for kind, names in (world or {}).get("removed", {}).items():
         _GONE[kind] = set(names)
     _MONEY.update((world or {}).get("money", {}))
+    _LINEAGES.update((world or {}).get("lineages", {}))
+
+
+def current() -> dict | None:
+    """The world in use (to put back after a look at plain D&D names)."""
+    return _WORLD[0]
 
 
 def active() -> bool:
@@ -51,26 +65,44 @@ def shown(name: str) -> str:
     m = re.fullmatch(r"(.+?)(\s*\+\d)", low)
     if m and m.group(1) in _SHOWN:
         return _SHOWN[m.group(1)] + m.group(2)
+    m = re.fullmatch(r"(.+?) \((.+)\)", name)  # ("Spell Scroll (Chill Touch)" -> "Spell Scroll (Grave Chill)")
+    if m and (clean(m.group(1)) in _SHOWN or clean(m.group(2)) in _SHOWN):
+        return f"{shown(m.group(1))} ({shown(m.group(2))})"
     return name
 
 
 def real(name: str, kind: str) -> str:
     """The D&D name a world's name stands for ("fog wolf" -> "wolf"), cleaned up, or the name cleaned up."""
     low = clean(name)
-    names = _REAL.get(kind)
-    if not names:
+    names = _REAL.get(kind, {})
+    if not names and not (kind == "gear" and _REAL.get("spell")):
         return low
     if low in names:
         return names[low]
     m = re.fullmatch(r"(.+?)(\s*\+\d)", low)
     if m and m.group(1) in names:
         return names[m.group(1)] + m.group(2)
+    m = re.fullmatch(r"(.+?) \((.+)\)", low)  # ("spell scroll (grave chill)" -> "spell scroll (chill touch)")
+    if m and kind == "gear":
+        inner = _REAL.get("spell", {}).get(m.group(2)) or names.get(m.group(2)) or m.group(2)
+        return f"{names.get(m.group(1), m.group(1))} ({inner})"
     return low
 
 
 def gone(kind: str, name: str) -> bool:
     """Whether this D&D name is "Not in this world"."""
     return clean(name) in _GONE.get(kind, ())
+
+
+def note(kind: str, name: str) -> str:
+    """The setting's note on something it renamed ("tracks what comes out of the fog"), or ""."""
+    return _NOTES.get((kind, clean(name)), "")
+
+
+def lineages(species: str, options: list[str]) -> list[str]:
+    """The lineages of this species in this world: the ones its setting names, or all of them."""
+    only = [o for o in options if o in _LINEAGES.get(species, [])]
+    return only or options
 
 
 def money(text: str) -> str:

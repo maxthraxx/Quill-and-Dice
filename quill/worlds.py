@@ -406,7 +406,16 @@ def _clashes(world: World, problems: list[str]) -> None:
 
 def read(folder: Path) -> tuple[World | None, list[str]]:
     """A setting folder read into a World, and what's wrong with it in plain words (a setting with problems can't
-    be played until they're fixed)."""
+    be played until they're fixed). Checked against the D&D names, whatever world the game is showing."""
+    playing = naming.current()
+    naming.use(None)
+    try:
+        return _read(folder)
+    finally:
+        naming.use(playing)
+
+
+def _read(folder: Path) -> tuple[World | None, list[str]]:
     world_file = folder / "world.md"
     if not world_file.is_file():
         return None, ["The setting needs a world.md file, with its title on the first line, like \"# Fantasy\"."]
@@ -555,6 +564,18 @@ Touch). The GM uses your world's names, and the game's rules still decide every 
 
 
 # ── Playing in one ───────────────────────────────────────────────────────────
+
+def make_hero(hero: Hero, name: str | None = None):
+    """A setting's ready-made hero, made like the game's own: level 3, with a healing potion."""
+    from .character import build_character
+    ch = build_character(name or hero.name, hero.species, hero.cls, dict(hero.abilities), level=3,
+                         background=hero.background, lineage=hero.lineage, background_gear=False,
+                         buy=[("potion of healing", 50)])
+    ch.pronouns = hero.pronouns
+    ch.backstory = hero.backstory
+    ch.remember_backstory_names()
+    return ch
+
 
 def begin(state: GameState, world: World | None) -> None:
     """A new hero's game is in this world (None: plain Fantasy, with no setting)."""

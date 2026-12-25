@@ -148,3 +148,90 @@ def test_a_new_settings_folder_gets_the_examples_once(monkeypatch, tmp_path):
     assert (worlds.FOLDER / worlds.HOW_TO).exists()
     shutil.rmtree(worlds.FOLDER / "Fantasy")
     assert worlds.found() == []  # (deleted: not put back)
+
+
+def test_a_new_hero_picks_a_setting_then_a_story_then_a_hero(monkeypatch, tmp_path):
+    """Setting is the world, story is what happens, and the hero is who's in it. Only stories written for the
+    setting are offered (one that doesn't say is Fantasy's), and the setting's own ready-made heroes."""
+    from quill import state as st
+    from quill import stories
+    from quill.gm import GameMaster
+    from quill.tui import app as appmod
+    from tests.test_tui import check, keys, name_hero, run
+    monkeypatch.setattr(appmod, "make_game_master", lambda s, d: GameMaster(s, d, client=None))  # stay offline
+    monkeypatch.setattr(st, "SAVE_DIR", tmp_path / "saves")
+    monkeypatch.setattr(appmod, "SAVE_DIR", tmp_path / "saves")
+    monkeypatch.setattr(worlds, "EXAMPLES", Path(worlds.__file__).parent / "data" / "settings")
+    shutil.copytree(MARCHES, worlds.make_folder() / "The Grey Marches")
+    stories.make_folder()
+    bell = (Path(stories.__file__).parent / "data" / "stories" / "the-drowned-bell.md").read_text()
+    (stories.FOLDER / "bell.md").write_text(bell)  # (a Fantasy story: says no setting)
+    (stories.FOLDER / "fog.md").write_text(bell.replace("# The Drowned Bell", "# The Fog Bell\nSetting: The Grey "
+                                                        "Marches (written for it)"))
+    seen = []
+    app = appmod.DungeonApp()
+    run(app, [check(lambda a: seen.append((a.screen.title_text, a.screen.body, a.screen.options))),
+              keys("2"),  # The Grey Marches
+              check(lambda a: seen.append((a.screen.title_text, a.screen.options))),
+              keys("1"),  # a random adventure
+              check(lambda a: seen.append((a.screen.title_text, a.screen.body, a.screen.options))),
+              keys("1"), name_hero("Mara Vell"), keys("2")])  # (she/her)
+    title, body, options = seen[0]
+    assert title == "🌍 Choose a setting" and options[:2] == ["Fantasy", "The Grey Marches"]
+    assert "The Grey Marches: A land of fog and old graves" in body and str(worlds.FOLDER) in body
+    assert seen[1] == ("📖 Choose a story", ["A random adventure", "The Fog Bell", "Cancel (start as Thalia Brightwind)"])
+    title, body, options = seen[2]
+    assert title == "⚔ Choose your hero" and options[0] == "Hunter: Mara Vell"
+    assert "Marcher Hunter, Gravedigger. Spent ten years burying plague dead" in body
+    s = app.state
+    assert s.character.name == "Mara Vell" and s.character.cls == "ranger" and s.world["title"] == "The Grey Marches"
+    assert titled(s.character.cls) == "Hunter" and "Crowns" in s.character.gold_str and not s.story
+
+
+def test_a_setting_with_no_heroes_of_its_own_offers_the_games_that_fit(monkeypatch, tmp_path):
+    from quill.tui import app as appmod
+    heroes = (MARCHES / "heroes.md").read_text().split("## Ready-made heroes")[0]
+    world, problems = marches(tmp_path, heroes_md=heroes)
+    assert problems == [] and world.heroes == []
+    app = appmod.DungeonApp()
+    app._use_world(world)
+    offered = {name: about for _cls, name, about, _make in app._heroes()}
+    assert "Thalia Brightwind" in offered and offered["Thalia Brightwind"].startswith("Fae-touched Hunter. ")
+    assert "Brakka Stonehide" not in offered  # (a goliath: not in this world)
+    assert all("Druid" not in cls for cls, *_ in app._heroes())
+
+
+def test_building_a_hero_offers_only_whats_in_the_world():
+    from quill import creation
+    in_marches()
+    asked = []
+
+    def ask(title, body, options):
+        asked.append((title, body, options))
+        want = {"⚔ Build your hero: class": "Hunter", "🧝 Species": "Fae-touched"}.get(title)
+        return options.index(want) if want else 0
+
+    c = {}
+    assert creation._class(c, ask, None) and c["cls"] == "ranger"
+    _title, body, options = asked[0]
+    assert options[:-1] == ["Sellsword", "Hunter", "Cutpurse", "Scholar", "Candle-priest", "Hedge-witch"]
+    assert "2. Hunter: tracks what comes out of the fog, for money." in body
+    assert creation._species(c, ask, None) and (c["species"], c["lineage"]) == ("elf", "wood elf")  # (no question)
+    assert asked[-1][2][:-1] == ["Fae-touched", "Hillfolk", "Marcher"]
+    assert creation._background(c, ask, None) and asked[-1][2][:-1] == ["Novice of the Candle", "Gravedigger",
+                                                                         "Archivist", "Militia"]
+
+
+def test_whats_not_in_the_world_is_refused():
+    s = in_marches()
+    text, _ = gm_tools.dispatch(s, Dice(), "start_combat", {"enemies": [{"kind": "red dragon wyrmling"}]})
+    assert text.startswith("error:") and "no Red Dragon Wyrmlings in this world" in text and not s.encounter
+    text, _ = gm_tools.dispatch(s, Dice(), "change_inventory", {"item": "bag of holding", "qty": 1})
+    assert text.startswith("error:") and "isn't in this world" in text and not s.character.find_item("bag of holding")
+    text, _ = gm_tools.dispatch(s, Dice(), "change_inventory", {"item": "spell scroll (fireball)", "qty": 1})
+    assert text.startswith("error:")
+    from quill import spellbook
+    wizard = in_marches(premade("wizard")).character
+    assert "fireball" not in spellbook.choices(wizard, False)
+    wizard.level = 5
+    assert "fireball" not in spellbook.choices(wizard, False) and "lightning bolt" in spellbook.choices(wizard, False)
