@@ -2034,7 +2034,7 @@ class DungeonApp(App):
                 self.show(e.kind, e.text)
 
     def show(self, kind: str, text: str) -> None:
-        text = naming.money(text)  # (in a setting, its own coins: "20 gp" shows as "20 Crowns")
+        text = naming.in_text(text)  # (in a setting, its names: "20 gp" shows as "20 Crowns")
         self.state.add_log(kind, text)
         self.query_one(StoryLog).add(kind, text)
 

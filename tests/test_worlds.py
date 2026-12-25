@@ -259,3 +259,12 @@ def test_story_says_which_setting_this_is():
     text = out.events[0].text
     assert text.startswith("[b]🌍 The Grey Marches[/b]: A land of fog") and "random adventure" in text
     assert "🌍" not in commands.handle(GameState(premade()), Dice(), "/story").events[0].text
+
+
+def test_the_games_own_text_uses_the_worlds_longer_names_and_coins():
+    s = in_marches()
+    assert naming.in_text("Hunter's Mark is always prepared. It costs 5 gp.") == ("Mark the Quarry is always prepared. "
+                                                                                 "It costs 5 Crowns.")
+    assert naming.in_text("Dim light everywhere") == "Dim light everywhere"  # (one word: could be an ordinary one)
+    _, events = gm_tools.dispatch(s, Dice(), "change_inventory", {"item": "grave salt", "qty": 2, "reason": "found"})
+    assert events[0].text == "🎒 Gained: Grave salt ×2" and s.character.find_item("holy water").qty == 2

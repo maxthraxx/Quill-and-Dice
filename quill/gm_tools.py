@@ -982,7 +982,8 @@ def _change_inventory(state, dice, a):
         roll = (I.ITEMS[found_item[0]].get("charges_roll") if found_item else None)
         if roll and added.name not in ch.charges:  # (a Luck Blade's 1d3 Wishes)
             ch.charges[added.name] = min(I.ITEMS[found_item[0]]["charges"], dice.roll(roll).total)
-        events.append(info(f"🎒 Gained: {item}" + (f" ×{qty}" if qty > 1 else ""), f"PC gains {item} x{qty}"))
+        events.append(info(f"🎒 Gained: {naming.shown(item)}" + (f" ×{qty}" if qty > 1 else ""),
+                           f"PC gains {item} x{qty}"))
         kind = E.kind_of(added.name)
         if kind == "armor" and not ch.armor and not state.encounter and ch.trained_for(added.name):
             ch.armor = added.name
@@ -991,7 +992,8 @@ def _change_inventory(state, dice, a):
     elif item and qty < 0:
         worn = ch.find_item(item).name == ch.armor
         ch.remove_item(item, -qty)
-        events.append(info(f"🎒 Lost: {item}" + (f" ×{-qty}" if qty < -1 else ""), f"PC loses {item} x{-qty}"))
+        events.append(info(f"🎒 Lost: {naming.shown(item)}" + (f" ×{-qty}" if qty < -1 else ""),
+                           f"PC loses {item} x{-qty}"))
         spare = ch.armors()
         if worn and not ch.armor and len(spare) == 1 and not state.encounter:
             ch.armor = spare[0]  # swapping armor: put the other one on

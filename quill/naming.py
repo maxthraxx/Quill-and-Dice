@@ -16,6 +16,7 @@ _MONEY: dict[str, str] = {}  # "gp" / "sp" / "cp" -> the world's name for it
 _NOTES: dict[tuple[str, str], str] = {}  # (kind, D&D name) -> the setting's note on it
 _LINEAGES: dict[str, list[str]] = {}  # species -> the only lineages in this world
 _WORLD: list[dict | None] = [None]  # the world in use, as given to use()
+_IN_TEXT: list[re.Pattern | None] = [None]  # renamed names of two words or more, as written in the game's text
 KINDS = ("class", "species", "background", "gear", "spell", "monster")
 
 
@@ -43,6 +44,8 @@ def use(world: dict | None) -> None:
         _GONE[kind] = set(names)
     _MONEY.update((world or {}).get("money", {}))
     _LINEAGES.update((world or {}).get("lineages", {}))
+    long = sorted((o for o in _SHOWN if " " in o and "(" not in o), key=len, reverse=True)
+    _IN_TEXT[0] = re.compile(r"\b(" + "|".join(re.escape(_title(o)) for o in long) + r")\b") if long else None
 
 
 def current() -> dict | None:
@@ -103,6 +106,22 @@ def lineages(species: str, options: list[str]) -> list[str]:
     """The lineages of this species in this world: the ones its setting names, or all of them."""
     only = [o for o in options if o in _LINEAGES.get(species, [])]
     return only or options
+
+
+def _title(name: str) -> str:
+    """A name as the game's text writes it ("hunter's mark" -> "Hunter's Mark"), as rules.titled does."""
+    small = {"of", "the", "and", "a", "an", "to", "in", "on"}
+    return " ".join(w if i and w in small else w[:1].upper() + w[1:] for i, w in enumerate(name.split(" ")))
+
+
+def in_text(text: str) -> str:
+    """The game's own text in the world's names: renamed names of two words or more ("Hunter's Mark is always
+    prepared" -> "Mark the Quarry is always prepared"), and coins. One-word names are left, since "Light" or
+    "Wolf" could be an ordinary word there."""
+    pattern = _IN_TEXT[0]
+    if pattern:
+        text = pattern.sub(lambda m: _SHOWN[clean(m.group(1))], text)
+    return money(text)
 
 
 def money(text: str) -> str:
