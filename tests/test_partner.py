@@ -438,3 +438,25 @@ def test_a_toughness_module_keeps_giving_at_each_level_up(tmp_path, monkeypatch)
         actions.gain_xp(game, 2700 - game.hero.xp)  # (level 4, the partner too)
     assert s.the_partner.level == plain.the_partner.level == 4
     assert s.the_partner.hp_max - plain.the_partner.hp_max == 2 * 4  # (2 for every level, this one too)
+
+
+def test_on_the_partners_turn_the_gm_is_told_it_is_theirs_and_how_they_are(tmp_path):
+    s = pair(tmp_path)
+    d, _ = fight(s, 20, 15, 1)
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")  # (Wisp's turn)
+    s.character.hp -= 5
+    blocks, _ = user_blocks(s, None, "I cast a spell", None)
+    state = next(b["text"] for b in blocks if b["text"].startswith("<state>"))
+    assert "Wisp's turn (the partner): player's turn (action free" in state and "Mara Vell's turn" not in state
+    assert state.index("PC: Mara Vell") < state.index("PARTNER: Wisp") and "HP 15/20" in state
+
+
+def test_enemies_named_by_the_gm_keep_their_names(tmp_path):
+    from quill import combat
+    s = pair(tmp_path)
+    combat.start_combat(s, Dice(), [{"kind": "program", "name": "Security Drone", "custom": {"hp": 10}},
+                                    {"kind": "program", "name": "Glitch", "custom": {"hp": 10}}])
+    names = [e.name for e in s.encounter.enemies()]
+    ids = [e.id for e in s.encounter.enemies()]
+    assert sorted(names) == ["Glitch", "Security Drone"] and len(set(ids)) == 2

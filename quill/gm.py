@@ -693,6 +693,23 @@ def recap_block(state: GameState) -> dict | None:
 _untagged = untagged
 
 
+# The lines of summary_for_gm that are about the one character (the rest is the world: where, the fight, quests...)
+_THEIRS = ("PC:", "Conditions:", "Features:", "Concentrating on:", "Active effects:", "From potions:", "Gear:",
+           "Spell slots left:")
+
+
+def _with_partner(state: GameState, summary: str) -> str:
+    """The hero's state lines with the partner's own after them (their HP, conditions, slots, gear: they change
+    too), and the fight's line as it really is: on the partner's turn, theirs (whose turn, their action)."""
+    with state.acting_as("partner"):
+        theirs = state.summary_for_gm().splitlines()
+    now = state.summary_for_gm().splitlines()  # (as whoever is acting: in a fight, whoever's turn it is)
+    fight = next((x for x in now if x.startswith("COMBAT")), None)
+    lines = [fight if fight and x.startswith("COMBAT") else x for x in summary.splitlines()]
+    mine = [("PARTNER:" + x[3:] if x.startswith("PC:") else "  " + x) for x in theirs if x.startswith(_THEIRS)]
+    return "\n".join(lines + mine)
+
+
 def user_blocks(state: GameState, last_sent: tuple[str, ...] | None, player_text: str | None,
                 mechanics: list[str] | None) -> tuple[list[dict], tuple[str, ...]]:
     """Build the player's message: the character sheet, the setting's and the written story's guides (if there are
@@ -707,6 +724,7 @@ def user_blocks(state: GameState, last_sent: tuple[str, ...] | None, player_text
     if partner:
         sheet += ("\n\nTHE HERO'S PARTNER (a second hero the player plays too, and levels up with them; at 0 HP "
                   "they're only knocked out, never dying):\n" + partner.gm_sheet())
+        summary = _with_partner(state, summary)
         playing = state.character.name + (" (the partner)" if state.acting == "partner" else " (the hero)")
         summary += (f"\nThe player is playing {playing} now: their words and commands are {playing.split(' (')[0]}'s "
                     "unless they name the other. Use for_partner (or request_roll who) for the partner.")

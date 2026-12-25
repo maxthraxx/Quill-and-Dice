@@ -207,10 +207,11 @@ def start_combat(state: GameState, dice: Dice, enemies: list[dict], surprise: st
             return [error(f"Range must be close or far, not '{rng}'.")]
         display = (spec.get("name") or (custom and titled(spec.get("kind", "Creature")))
                    or naming.shown(M.MONSTERS[kind]["name"]))  # (in a setting, its name there: "Fog wolf")
-        existing = sum(1 for c in enc.combatants + new if c.kind == kind)
+        existing = sum(1 for c in enc.combatants + new if c.kind == kind)  # (for its id: one of its own)
+        named = sum(1 for c in enc.combatants + new if c.name == display or c.name.startswith(f"{display} "))
         for i in range(count):
             n = existing + i + 1
-            name = display if count == 1 and existing == 0 else f"{display} {n}"
+            name = display if count == 1 and named == 0 else f"{display} {named + i + 1}"  # (a name of its own)
             m = make_monster(kind, name, f"{kind.replace(' ', '-')}-{n}", custom)
             if spec.get("program") is True and "program" not in m.traits:  # (code: a hack can crash or scramble it)
                 m.traits.append("program")
