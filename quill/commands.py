@@ -709,6 +709,33 @@ FEATURES = {
 }
 
 
+_VERSION_NOTE = ("Built-in programs from your version: {}a cantrip now, and spells at levels 3 and 5 you can run once "
+                 "per long rest free.")
+# A partner model's traits, told as a machine's (in a world with models): the name, and a note in place of the
+# species' own (None: its own note fits).
+MODEL_TRAITS = {"Draconic Ancestry": ("Burst type", "It sets your Burst's and Damage Resistance's type."),
+                "Breath Weapon": ("Burst", None), "Draconic Flight (level 5)": ("Flight mode (level 5)", None),
+                "Dwarven Resilience": ("Virus shield", None), "Dwarven Toughness": ("Hardened", None),
+                "Stonecunning": ("Structure scan", None), "Elven Lineage": ("Version", _VERSION_NOTE.format("")),
+                "Fey Ancestry": ("Hard to take over", None), "Trance": ("Standby", None),
+                "Gnomish Cunning": ("Logic core", None), "Gnomish Lineage": ("Version", None),
+                "Giant Ancestry": ("Built-in power", None), "Halfling Nimbleness": ("Slip-through", None),
+                "Fiendish Legacy": ("Version", _VERSION_NOTE.format("a damage resistance, ")),
+                "Otherworldly Presence": ("Unlicensed code", None)}
+MODEL_WORDS = {"Breathe your ancestry's damage": "Fire your burst's damage",
+               "your ancestry's type": "your burst's type", "to grow wings and fly": "to fly",
+               "A gift from your giant ancestors": "A built-in power"}
+
+
+def _version_name(ch) -> str:
+    """A partner model's version (its species' lineage), as the model names it: "Night", or a burst's type."""
+    from .creation import BREATH, VERSIONS
+    if not ch.lineage:
+        return ""
+    burst = next((kind for kind, colours in BREATH.items() if ch.lineage in colours), None)
+    return titled(burst) if ch.species == "dragonborn" and burst else VERSIONS.get(ch.lineage, titled(ch.lineage))
+
+
 def features_text(ch) -> str:
     """/features on its own: every class feature, species trait, feat, invocation, weapon mastery and Metamagic
     option the hero has, each with what it does and the uses left."""
@@ -751,10 +778,16 @@ def features_text(ch) -> str:
             groups.setdefault(title, []).extend(entry(name, note(raw, name)))
     sp = ch.species_data
     traits = []
+    model = ch.is_partner and naming.model(ch.species)  # (a model's traits, told as a machine's)
     for tr in sp.get("traits", []):
-        shown = (f"{tr} ({titled(ch.lineage)})" if ch.lineage and tr.split()[-1] in ("Lineage", "Ancestry", "Legacy")
-                 else tr)
-        traits += entry(shown, note(tr, tr))
+        name, said = MODEL_TRAITS.get(tr, (tr, None)) if model else (tr, None)
+        version = _version_name(ch) if model else titled(ch.lineage or "")
+        shown = (f"{name} ({version})" if ch.lineage and tr.split()[-1] in ("Lineage", "Ancestry", "Legacy")
+                 else name)
+        said = said or note(tr, tr)
+        for old, new in MODEL_WORDS.items() if model else ():
+            said = said.replace(old, new)
+        traits += entry(shown, said)
     for n, left, mx in loose:
         if n.endswith(" (free)"):
             spell = n.removesuffix(" (free)")

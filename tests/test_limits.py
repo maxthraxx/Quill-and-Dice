@@ -190,3 +190,40 @@ def test_the_app_asks_the_pronouns_then_the_class(monkeypatch, tmp_path):
     assert seen[2][0] == "⚔ Which class?" and seen[2][1][:3] == ["Cutpurse", "Sellsword", "Hunter"]
     ch = app.state.character
     assert (ch.name, ch.pronouns, ch.cls) == ("Gideon Brandt", "he/him", "fighter")
+
+
+def test_a_partner_models_versions_are_asked_without_the_fantasy():
+    seen = []
+
+    def ask(title, body, options):
+        seen.append((title, body, options))
+        return 0
+    assert creation._lineage(ask, "elf", "Scout model") == "drow"
+    assert seen[-1][0] == "🤖 Scout model"
+    assert seen[-1][2][:3] == ["Night: darkvision out to 120 feet",
+                               ("Extra program: one extra wizard cantrip, as a built-in program"),
+                               "Fast: faster: 35 ft speed"]
+    assert not any("Elf" in o or "Drow" in o for o in seen[-1][2])
+    assert creation._lineage(ask, "dragonborn", "Burst") == "black"  # (acid: one question, no colours)
+    assert "burst" in seen[-1][1] and seen[-1][0] == "🤖 Burst model" and len(seen) == 2
+    assert creation._lineage(ask, "goliath", "Heavy") == "cloud" and "built in" in seen[-1][1]
+
+
+def test_a_partner_models_traits_are_told_as_a_machines():
+    from quill import commands
+    from quill.character import build_character
+    naming.use({"models": {"elf": ["Scout", "sees in the dark"], "dragonborn": ["Burst", "bursts"]}})
+    try:
+        scores = {"STR": 8, "DEX": 14, "CON": 13, "INT": 15, "WIS": 12, "CHA": 10}
+        byte = build_character("Byte", "elf", "wizard", scores, level=5, background="sage", lineage="drow")
+        byte.is_partner = True
+        text = commands.features_text(byte)
+        assert "Version (Night)" in text and "Hard to take over" in text and "Elven" not in text
+        hero = build_character("Ana", "elf", "wizard", scores, level=5, background="sage", lineage="drow")
+        assert "Elven Lineage (Drow)" in commands.features_text(hero)  # (a hero keeps the species' own)
+        zap = build_character("Zap", "dragonborn", "wizard", scores, level=5, background="sage", lineage="blue")
+        zap.is_partner = True
+        text = commands.features_text(zap)
+        assert "Burst type (Lightning)" in text and "wings" not in text and "ancestry" not in text
+    finally:
+        naming.use(None)

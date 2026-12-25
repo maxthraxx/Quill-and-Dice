@@ -157,14 +157,50 @@ def _species(c: dict, ask: Ask, _name: AskName) -> bool | None:
         if i is None:
             return False
         sp = order[i]
-        lineage = _lineage(ask, sp)
+        lineage = _lineage(ask, sp, naming.model(sp) if models else "")
         if lineage is not False:
             c["species"], c["lineage"] = sp, lineage
             return True
 
 
-def _lineage(ask: Ask, sp: str) -> str | None | bool:
-    """The species' lineage or ancestry, None if it has none, or False to go back to the species list."""
+# A partner model's versions (the species' lineages, legacies and ancestries), told without the fantasy: a Scout
+# model comes in three versions, not three kinds of elf.
+VERSIONS = {"drow": "Night", "high elf": "Extra program", "wood elf": "Fast", "forest gnome": "Animal link",
+            "rock gnome": "Tinker", "abyssal": "Toxin-proof", "chthonic": "Decay-proof", "infernal": "Fire"}
+VERSION_BLURBS = {"high elf": "one extra wizard cantrip, as a built-in program", "forest gnome": "talks to small "
+                  "animals (and Minor Illusion)", "rock gnome": "builds small clockwork gadgets"}
+
+
+def _version(ask: Ask, sp: str, model: str) -> str | None | bool:
+    """A partner model's version: the species' lineage (or legacy, or ancestry), told as a model's."""
+    data = O.SPECIES[sp]
+    model = model if model.lower().endswith("model") else f"{model} model"
+    if sp == "dragonborn":  # (a Burst model: what its burst does; any colour of that kind plays the same)
+        kinds = list(BREATH)
+        i = _pick(ask, f"🤖 {model}", "What does its burst do? It resists that damage too.",
+                  [titled(k) for k in kinds])
+        return False if i is None else BREATH[kinds[i]][0]
+    if sp == "goliath":
+        order = list(data["ancestries"])
+        i = _pick(ask, f"🤖 {model}", "Which power is built in? (It works a few times per long rest.)",
+                  [f"{titled(a)}: {data['ancestries'][a]}" for a in order])
+        return False if i is None else order[i]
+    order = list(naming.lineages(sp, list(data.get("lineages") or data.get("legacies") or [])))
+    if not order:
+        return None
+    if len(order) == 1:
+        return order[0]
+    i = _pick(ask, f"🤖 {model}", "Which version?",
+              [f"{VERSIONS.get(o, titled(o))}: {VERSION_BLURBS.get(o, LINEAGE_BLURBS.get(o, ''))}".rstrip(": ")
+               for o in order])
+    return False if i is None else order[i]
+
+
+def _lineage(ask: Ask, sp: str, model: str = "") -> str | None | bool:
+    """The species' lineage or ancestry, None if it has none, or False to go back to the species list. model: a
+    partner's model name, in a world with them (asked as the model's versions)."""
+    if model:
+        return _version(ask, sp, model)
     data = O.SPECIES[sp]
     every = list(data.get("lineages") or data.get("ancestries") or data.get("legacies") or [])
     allowed = naming.lineages(sp, every)
