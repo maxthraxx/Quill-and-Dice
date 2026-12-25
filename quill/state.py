@@ -31,6 +31,27 @@ def _data_dir() -> Path:
     return Path(user_data_dir("quill-and-dice", appauthor=False))
 
 
+GIVEN = ".examples-given"  # (in a settings or stories folder: the examples it has had, one name a line)
+
+
+def new_examples(folder: Path, names: list[str], new: bool, before: tuple[str, ...]) -> list[str]:
+    """The examples a player's folder should get now: all of them the first time; then only ones an update has
+    added since (each once: one the player deletes stays deleted). before: the examples there were before the
+    game kept count, which a folder made then has had."""
+    record = folder / GIVEN
+    try:
+        given = set(record.read_text(encoding="utf-8").splitlines()) if record.exists() else (
+            set() if new else set(before))
+    except OSError:
+        return []
+    fresh = [n for n in names if n not in given]
+    try:
+        record.write_text("".join(f"{n}\n" for n in sorted(given | set(names))), encoding="utf-8")
+    except OSError:
+        return []
+    return fresh
+
+
 # Where games are saved: the saves folder in the player's data folder, wherever the game is started from or
 # installed. The saves setting picks another folder.
 SAVE_DIR = Path(settings.get("saves") or _data_dir() / "saves").expanduser()

@@ -30,7 +30,7 @@ from .data import monsters as M
 from .data import origins as O
 from .data import spells as S
 from .events import escape, untagged
-from .state import GameState, _data_dir
+from .state import GameState, _data_dir, new_examples
 
 EXAMPLES = Path(__file__).resolve().parent / "data" / "settings"  # copied into a new settings folder, to look at
 FOLDER = _data_dir() / "settings"  # the player's own (tests point it elsewhere)
@@ -706,14 +706,16 @@ def found() -> list[Found]:
 
 def make_folder() -> Path:
     """The player's settings folder, with the how-to inside. Made the first time with a copy of each example
-    setting too (only then: one the player deletes stays deleted)."""
+    setting too, and later any example an update adds (each once: one the player deletes stays deleted)."""
     try:
         new = not FOLDER.exists()
         FOLDER.mkdir(parents=True, exist_ok=True)
-        if new and EXAMPLES.is_dir():
-            for example in sorted(p for p in EXAMPLES.iterdir() if p.is_dir() and not p.name.startswith("_")):
-                shutil.copytree(example, FOLDER / example.name, dirs_exist_ok=True,
-                                ignore=shutil.ignore_patterns("__pycache__"))
+        examples = sorted(p for p in EXAMPLES.iterdir() if p.is_dir() and not p.name.startswith("_")) \
+            if EXAMPLES.is_dir() else []
+        fresh = new_examples(FOLDER, [p.name for p in examples], new, ("Fantasy",))
+        for example in examples:
+            if example.name in fresh and not (FOLDER / example.name).exists():
+                shutil.copytree(example, FOLDER / example.name, ignore=shutil.ignore_patterns("__pycache__"))
         how = FOLDER / HOW_TO
         if not how.exists():
             how.write_text(HOW_TO_TEXT, encoding="utf-8")
