@@ -178,6 +178,28 @@ def _story(saved) -> dict:
     return s
 
 
+def _world(saved) -> dict:
+    """A saved setting, if it's in the shape the game writes (a hand-edited one that isn't is left out: Fantasy)."""
+    from .naming import KINDS
+    if not (isinstance(saved, dict) and isinstance(saved.get("title"), str)):
+        return {}
+    w = {k: saved.get(k) if isinstance(saved.get(k), str) else "" for k in ("title", "folder", "blurb", "guide")}
+    w["renames"] = [{"kind": r["kind"], "old": r["old"], "new": r["new"],
+                     "note": r.get("note") if isinstance(r.get("note"), str) else "",
+                     "also": [a for a in r.get("also") or [] if isinstance(a, str)]}
+                    for r in saved.get("renames") or [] if isinstance(r, dict) and r.get("kind") in KINDS
+                    and isinstance(r.get("old"), str) and isinstance(r.get("new"), str) and r["new"].strip()]
+    removed = saved.get("removed") if isinstance(saved.get("removed"), dict) else {}
+    w["removed"] = {k: [n for n in v if isinstance(n, str)] for k, v in removed.items()
+                    if k in KINDS and isinstance(v, list)}
+    money = saved.get("money") if isinstance(saved.get("money"), dict) else {}
+    w["money"] = {k: v for k, v in money.items() if k in ("gp", "sp", "cp") and isinstance(v, str) and v.strip()}
+    lineages = saved.get("lineages") if isinstance(saved.get("lineages"), dict) else {}
+    w["lineages"] = {k: [x for x in v if isinstance(x, str)] for k, v in lineages.items()
+                     if isinstance(k, str) and isinstance(v, list)}
+    return w
+
+
 def _tidy(npc: NPC) -> NPC:
     """A person from a save, with hand-edited pronouns cleaned up (or dropped)."""
     npc.pronouns = clean_pronouns(npc.pronouns) if npc.pronouns else ""
@@ -221,6 +243,9 @@ class GameState:
     # The written story this hero is playing (stories.begin), or {} for a random adventure: its title, the GM's
     # guide, its people, the mysteries' answers (picked in secret), how it ends, and whether it's over.
     story: dict = field(default_factory=dict)
+    # The setting (world) this hero lives in (worlds.begin), or {} for plain Fantasy: its title, the GM's guide,
+    # its names for things and what isn't in it. A copy, so editing the setting's folder doesn't change this game.
+    world: dict = field(default_factory=dict)
 
     # ── Time ────────────────────────────────────────────────────────────────
     @property
@@ -419,7 +444,7 @@ class GameState:
             "chatgpt_history": self.chatgpt_history,
             "last_long_rest": self.last_long_rest, "cover": self.cover, "in_water": self.in_water,
             "former_companions": self.former_companions, "replies": self.replies, "xp_awards": self.xp_awards,
-            "treasure": self.treasure, "story": self.story,
+            "treasure": self.treasure, "story": self.story, "world": self.world,
         }
 
     @classmethod
@@ -453,7 +478,7 @@ class GameState:
                                                      and len(e) == 2 and all(isinstance(x, int) for x in e))],
             treasure=[e for e in d.get("treasure") or [] if isinstance(e, list) and len(e) == 3
                       and all(isinstance(x, int | float) and not isinstance(x, bool) for x in e)],
-            story=_story(d.get("story")),
+            story=_story(d.get("story")), world=_world(d.get("world")),
         )
         for entry in st.log:  # older saves have emoji the game no longer uses (NEWER_EMOJI)
             if isinstance(entry, dict) and isinstance(entry.get("text"), str):

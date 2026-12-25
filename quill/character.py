@@ -6,7 +6,7 @@ import math
 import re
 from dataclasses import asdict, dataclass, field
 
-from . import rules
+from . import naming, rules
 from .data import classes as C
 from .data import equipment as E
 from .data import items as I
@@ -773,12 +773,12 @@ class Character:
         gp, rest = divmod(self.copper, 100)
         sp, cp = divmod(rest, 10)
         parts = [f"{v} {u}" for v, u in ((gp, "gp"), (sp, "sp"), (cp, "cp")) if v]
-        return " · ".join(parts) or "0 gp"
+        return naming.money(" · ".join(parts) or "0 gp")  # (in a setting, its own coins: "12 Crowns")
 
     @property
     def summary_line(self) -> str:
         """e.g. 'Wood Elf Ranger 3 (Hunter) · Soldier'"""
-        who = (self.lineage.title() if self.lineage and self.species == "elf"
+        who = (rules.titled(self.lineage) if self.lineage and self.species == "elf"
                else "-".join(rules.titled(p) for p in self.species.split("-")))
         sub = f" ({C.SUBCLASSES.get(self.subclass, self.subclass)})" if self.subclass and self.level >= 3 else ""
         bg = f" · {rules.titled(self.background)}" if self.background else ""

@@ -16,6 +16,8 @@ Weapons, armor and shields +1 to +3 are plain gear with a bonus in the name ("lo
 """
 import re
 
+from .. import naming
+
 DAMAGE_TYPES = ["acid", "cold", "fire", "force", "lightning", "necrotic", "poison", "psychic", "radiant", "thunder"]
 DRAGONS = {"black": "acid", "blue": "lightning", "brass": "fire", "bronze": "lightning", "copper": "acid",
            "gold": "fire", "green": "poison", "red": "fire", "silver": "cold", "white": "cold"}
@@ -1196,7 +1198,7 @@ DEMONS = ("balor", "dretch", "glabrezu", "hezrou", "marilith", "nalfeshnee", "qu
 
 
 def _clean(name: str) -> str:
-    return " ".join(str(name).lower().replace("_", " ").replace("’", "'").split())
+    return naming.real(name, "gear")  # (always the D&D name: a setting's "grave salt" is holy water)
 
 
 def find(name: str) -> tuple[str, str | None] | None:

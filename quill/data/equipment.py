@@ -7,6 +7,8 @@ is licensed under the Creative Commons Attribution 4.0 International License.
 
 import re
 
+from .. import naming
+
 
 def _w(damage, dtype, cat, props, mastery, ammo=None, versatile=None):
     w = {"damage": damage, "type": dtype, "cat": cat, "props": props, "mastery": mastery}
@@ -120,8 +122,9 @@ THROWABLE_ALIASES = {"acid": "vial of acid", "oil": "flask of oil", "flasks of o
 
 
 def clean_name(name: str) -> str:
-    """'Potion_of  Healing' -> 'potion of healing': the one spelling an item is stored and checked under."""
-    return " ".join(str(name).lower().replace("_", " ").split())
+    """'Potion_of  Healing' -> 'potion of healing': the one spelling an item is stored and checked under (always
+    its D&D name: a setting's "hunting knife" is a dagger)."""
+    return naming.real(name, "gear")
 
 
 def split_magic(name: str) -> tuple[str, int]:

@@ -60,6 +60,8 @@ early endings are combat._dispel_evil), combat._shell_out (Antilife Shell), comb
 (combat._maze). Time Stop, Heroes' Feast, Contact Other Plane: in cast_spell; Wish copies a spell (wish=True).
 """
 
+from .. import naming
+
 # Bestow Curse, Contagion: the ability a creature has Disadvantage on saves (and checks) with
 CURSE_MODES = {a: {"flag": f"curse:{a}"} for a in ("str", "dex", "con", "int", "wis", "cha")}
 
@@ -1886,7 +1888,7 @@ CLASS_SPELLS = {
 
 
 def find(name: str) -> str | None:
-    q = " ".join(name.lower().replace("_", " ").split()).replace("’", "'")
+    q = naming.real(name, "spell")  # (a setting's name for it: "grave chill" is chill touch)
     if q in SPELLS:
         return q
     hits = [s for s in SPELLS if s.startswith(q) or s.replace("'", "") == q.replace("'", "")]

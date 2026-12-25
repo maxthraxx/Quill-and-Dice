@@ -12,7 +12,7 @@ import re
 
 from rich.markup import escape as escape_markup
 
-from . import actions, rules
+from . import actions, naming, rules
 from . import weapons as W
 from . import wondrous as WI
 from .actions import d20_test, gm_notes, with_notes
@@ -165,7 +165,8 @@ def start_combat(state: GameState, dice: Dice, enemies: list[dict], surprise: st
         rng = spec.get("range", "close")
         if rng not in ("close", "far"):
             return [error(f"Range must be close or far, not '{rng}'.")]
-        display = spec.get("name") or (custom and titled(spec.get("kind", "Creature"))) or M.MONSTERS[kind]["name"]
+        display = (spec.get("name") or (custom and titled(spec.get("kind", "Creature")))
+                   or naming.shown(M.MONSTERS[kind]["name"]))  # (in a setting, its name there: "Fog wolf")
         existing = sum(1 for c in enc.combatants + new if c.kind == kind)
         for i in range(count):
             n = existing + i + 1

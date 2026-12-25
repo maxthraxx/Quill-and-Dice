@@ -7,6 +7,8 @@ is licensed under the Creative Commons Attribution 4.0 International License.
 
 from __future__ import annotations
 
+from . import naming
+
 ABILITIES = ("STR", "DEX", "CON", "INT", "WIS", "CHA")
 ABILITY_NAMES = {
     "STR": "Strength", "DEX": "Dexterity", "CON": "Constitution",
@@ -405,4 +407,4 @@ def titled(text: str) -> str:
     """Title-case that leaves apostrophes alone: "hunter's mark" -> "Hunter's Mark", "sleight_of_hand" -> "Sleight of Hand"."""
     small = {"of", "the", "and", "a", "an", "to", "in", "on"}
     words = text.replace("_", " ").split(" ")
-    return " ".join(w if i and w in small else w[:1].upper() + w[1:] for i, w in enumerate(words))
+    return naming.shown(" ".join(w if i and w in small else w[:1].upper() + w[1:] for i, w in enumerate(words)))

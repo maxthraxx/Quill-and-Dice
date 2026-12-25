@@ -1,0 +1,150 @@
+"""Settings: a whole world written in plain text (a folder of Markdown files), read, checked, and played with its
+own names ("Ranger = Hunter" shows Hunter and plays as a ranger) while the rules underneath stay the D&D ones."""
+
+import shutil
+from pathlib import Path
+
+from quill import gm_tools, naming, worlds
+from quill.character import premade
+from quill.dice import Dice
+from quill.rules import titled
+from quill.state import GameState
+from tests.test_engine import Scripted
+
+MARCHES = Path(__file__).parent / "data" / "settings" / "The Grey Marches"
+
+
+def marches(tmp_path=None, **files):
+    """The test setting (a copy, with any file replaced: files={"monsters.md": "..."})."""
+    if not files:
+        return worlds.read(MARCHES)
+    folder = tmp_path / "The Grey Marches"
+    shutil.copytree(MARCHES, folder)
+    for name, text in files.items():
+        (folder / name.replace("_", ".")).write_text(text)
+    return worlds.read(folder)
+
+
+def in_marches(ch=None):
+    world, problems = marches()
+    assert problems == []
+    s = GameState(ch or premade())
+    worlds.begin(s, world)
+    return s
+
+
+def test_the_grey_marches_reads_with_no_problems():
+    world, problems = marches()
+    assert problems == [] and world.title == "The Grey Marches"
+    assert world.blurb.startswith("A land of fog and old graves")
+    assert "## The world" in world.guide and "## Tone" in world.guide and "Money" not in world.guide
+    shown = {(r.kind, r.old): r.new for r in world.renames}
+    assert shown[("class", "ranger")] == "Hunter" and shown[("monster", "wolf")] == "Fog wolf"
+    assert shown[("species", "elf (wood elf)")] == "Fae-touched" and world.lineages == {"elf": ["wood elf"]}
+    assert shown[("gear", "leather")] == "Waxed long coat" and shown[("spell", "chill touch")] == "Grave Chill"
+    assert world.money == {"gp": "Crowns", "sp": "Shillings", "cp": "Pennies"}
+    assert "druid" in world.removed["class"] and "dragonborn" in world.removed["species"]
+    assert "fireball" in world.removed["spell"] and "carpet of flying" in world.removed["gear"]
+    assert "adult red dragon" in world.removed["monster"] and "hill giant" in world.removed["monster"]
+    mara = world.heroes[0]
+    assert (mara.name, mara.cls, mara.species, mara.background, mara.pronouns) == (
+        "Mara Vell", "ranger", "human", "criminal", "she/her")
+    assert mara.abilities["DEX"] == 15 and mara.backstory.startswith("Spent ten years")
+
+
+def test_a_wrong_name_says_what_it_might_be(tmp_path):
+    _, problems = marches(tmp_path, monsters_md="# Monsters\n## Renamed\n- Wolff = Fog wolf\n"
+                                               "## Not in this world\n- all robots\n")
+    assert any('a monster called "Wolff". Did you mean wolf' in p for p in problems)
+    assert any('"all robots"' in p for p in problems)
+    _, problems = marches(tmp_path / "2", gear_md="- Flying Carpet = Rug\n")
+    assert any("Did you mean carpet of flying?" in p for p in problems)
+
+
+def test_names_that_would_muddle_the_game_are_problems(tmp_path):
+    _, problems = marches(tmp_path, monsters_md="- Wolf = Dire Wolf\n")
+    assert any("already the name of another monster" in p for p in problems)
+    _, problems = marches(tmp_path / "2", monsters_md="- Wolf = Grey one\n- Dire Wolf = Grey one\n")
+    assert any("new name of both wolf and dire wolf" in p for p in problems)
+    _, problems = marches(tmp_path / "3", spells_md="- Light = Glow\n- Light = Shine\n")
+    assert any("renamed twice" in p for p in problems)
+    _, problems = marches(tmp_path / "4", world_md="# Somewhere\n## Money\n- Rubies = Gems\n")
+    assert any("isn't a coin" in p for p in problems)
+
+
+def test_a_ready_made_hero_must_be_fair(tmp_path):
+    hero = ("## Ready-made heroes\n### Ser Bold\nSellsword, Marcher, Militia (he/him)\n"
+            "Abilities: STR 18, DEX 15, CON 15, INT 10, WIS 14, CHA 8\n")
+    heroes = (MARCHES / "heroes.md").read_text().split("## Ready-made heroes")[0] + hero
+    _, problems = marches(tmp_path, heroes_md=heroes)
+    assert any("15, 14, 13, 12, 10 and 8" in p for p in problems)
+    druid = heroes.replace("Sellsword, Marcher", "Druid, Marcher").replace("STR 18, DEX 15, CON 15",
+                                                                          "STR 13, DEX 15, CON 12")
+    _, problems = marches(tmp_path / "2", heroes_md=druid)
+    assert any("Not in this world" in p for p in problems)
+
+
+def test_a_setting_needs_a_world_file(tmp_path):
+    (tmp_path / "Empty").mkdir()
+    world, problems = worlds.read(tmp_path / "Empty")
+    assert world is None and "world.md" in problems[0]
+
+
+def test_the_game_shows_the_worlds_names_and_keeps_the_dnd_rules():
+    s = in_marches()  # (Thalia: a wood elf ranger)
+    ch = s.character
+    assert ch.cls == "ranger" and titled(ch.cls) == "Hunter"
+    assert ch.summary_line.startswith("Fae-touched Hunter 3")
+    assert titled("chill touch") == "Grave Chill" and titled("dagger") == "Hunting knife"
+    assert titled("leather armor") == "Waxed long coat" and titled("dagger +1") == "Hunting knife +1"
+    assert titled("goblin") == "Goblin"  # (not renamed: its D&D name)
+    ch.copper = 1201
+    assert ch.gold_str == "12 Crowns · 1 Penny"
+    naming.use(None)  # (back in Fantasy, nothing is renamed)
+    assert titled(ch.cls) == "Ranger" and ch.gold_str == "12 gp · 1 cp"
+
+
+def test_the_gm_and_the_player_can_use_the_worlds_names():
+    s = in_marches()
+    gm_tools.dispatch(s, Dice(Scripted([10] * 10)), "start_combat", {"enemies": [{"kind": "fog wolf", "count": 2}]})
+    wolves = list(s.encounter.enemies())
+    assert [c.kind for c in wolves] == ["wolf", "wolf"] and wolves[0].name == "Fog wolf 1"
+    s.encounter = None
+    gm_tools.dispatch(s, Dice(), "change_inventory", {"item": "Hunting knife", "qty": 1, "reason": "found"})
+    knife = s.character.find_item("dagger")
+    assert knife and knife.name == "dagger" and titled(knife.name) == "Hunting knife"
+    from quill.data import spells as S
+    assert S.find("grave chill") == "chill touch" and S.find("chill touch") == "chill touch"
+
+
+def test_a_game_keeps_its_setting_in_its_save(tmp_path):
+    s = in_marches()
+    s.save()
+    naming.use(None)
+    back = GameState.load(s.save_path())
+    assert back.world["title"] == "The Grey Marches" and back.world["money"]["gp"] == "Crowns"
+    worlds.use(back)
+    assert titled("ranger") == "Hunter"
+    s.world = {"title": "Odd", "renames": [{"kind": "spaceship", "old": "x", "new": "y"}, "junk"],
+               "removed": {"class": ["druid", 3]}, "money": {"gp": 7}}
+    s.save()
+    odd = GameState.load(s.save_path())
+    assert odd.world["renames"] == [] and odd.world["removed"] == {"class": ["druid"]} and odd.world["money"] == {}
+
+
+def test_the_gm_gets_the_worlds_guide_names_and_what_isnt_in_it():
+    s = in_marches()
+    text = worlds.gm_text(s)
+    assert "The Grey Marches" in text and "Church of the Last Candle" in text
+    assert "- class: ranger = Hunter (tracks what comes out of the fog, for money.)" in text
+    assert "- money: gp = Crowns" in text and "fireball" in text
+    assert worlds.gm_text(GameState(premade())) == ""
+
+
+def test_a_new_settings_folder_gets_the_examples_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(worlds, "EXAMPLES", Path(worlds.__file__).parent / "data" / "settings")
+    every = worlds.found()
+    assert [f.world.title for f in every] == ["Fantasy"] and every[0].problems == []
+    assert (worlds.FOLDER / worlds.HOW_TO).exists()
+    shutil.rmtree(worlds.FOLDER / "Fantasy")
+    assert worlds.found() == []  # (deleted: not put back)

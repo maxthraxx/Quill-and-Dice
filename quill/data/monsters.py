@@ -406,6 +406,8 @@ Speed is 30 feet unless a block says otherwise.
 """
 import re
 
+from .. import naming
+
 
 def _atk(name, bonus, damage, dtype, ranged=False, **extra):
     return {"name": name, "bonus": bonus, "damage": damage, "type": dtype, "ranged": ranged, **extra}
@@ -3279,6 +3281,7 @@ def find(kind: str) -> str | None:
     for cand in (q, q[:-1] if q.endswith("s") else None):
         if not cand:
             continue
+        cand = naming.real(cand, "monster")  # (a setting's name for it: "fog wolf" is a wolf)
         if cand in MONSTERS:
             return cand
         if cand in ALIASES:

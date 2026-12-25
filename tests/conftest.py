@@ -73,6 +73,10 @@ def offline_and_scratch_saves(monkeypatch, tmp_path):
     monkeypatch.setattr(stories, "FOLDER", tmp_path / "stories")  # (never the player's own stories folder)
     # (made without the example story, so a new game goes straight to the heroes: tests that want it set it back)
     monkeypatch.setattr(stories, "EXAMPLES", tmp_path / "no-example-stories")
+    from quill import naming, worlds
+    monkeypatch.setattr(worlds, "FOLDER", tmp_path / "settings")  # (never the player's own settings folder)
+    monkeypatch.setattr(worlds, "EXAMPLES", tmp_path / "no-example-settings")  # (likewise: no setting step)
+    naming.use(None)  # (every test starts in plain Fantasy)
     old = tmp_path / "old-saves"  # (where saves used to be kept: never the real one in a test)
     monkeypatch.setattr(state_mod, "OLD_SAVE_DIR", old)
     monkeypatch.setattr(app_mod, "OLD_SAVE_DIR", old)

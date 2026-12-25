@@ -36,11 +36,13 @@ from .. import (
     commands,
     creation,
     gm_local,
+    naming,
     rules,
     settings,
     spellbook,
     stories,
     updates,
+    worlds,
 )
 from ..character import (
     BACKSTORY_MAX,
@@ -908,6 +910,7 @@ class DungeonApp(App):
         else:
             self.placeholder = False
         self.state = state or GameState(premade(), location=START_LOCATION)
+        worlds.use(self.state)  # (its setting's names for things)
         self.dice = dice or Dice()
         self.gm = gm or make_game_master(self.state, self.dice)
         self.held_mechanics: list[str] = []  # combat results waiting for the end of the player's turn
@@ -1189,6 +1192,7 @@ class DungeonApp(App):
         self.placeholder = False
         self.gm.close()
         self.state = state
+        worlds.use(state)
         self.gm = make_game_master(state, self.dice)
         self._note_story_moved()
         self.held_mechanics = []
@@ -1962,6 +1966,7 @@ class DungeonApp(App):
                 self.show(e.kind, e.text)
 
     def show(self, kind: str, text: str) -> None:
+        text = naming.money(text)  # (in a setting, its own coins: "20 gp" shows as "20 Crowns")
         self.state.add_log(kind, text)
         self.query_one(StoryLog).add(kind, text)
 
