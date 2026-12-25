@@ -235,3 +235,27 @@ def test_whats_not_in_the_world_is_refused():
     assert "fireball" not in spellbook.choices(wizard, False)
     wizard.level = 5
     assert "fireball" not in spellbook.choices(wizard, False) and "lightning bolt" in spellbook.choices(wizard, False)
+
+
+def test_the_setting_goes_to_the_gm_once_in_its_own_block():
+    from quill.fit import clean_history
+    from quill.gm import user_blocks
+    s = in_marches()
+    blocks, sent = user_blocks(s, None, "I look around", None)
+    texts = [b["text"] for b in blocks]
+    assert [t.split(">")[0] for t in texts] == ["<sheet", "<setting", "<state", "<player"]
+    assert "Grave Chill" in texts[1] and "Hunter" in texts[0]  # (the sheet in the world's names too)
+    blocks, sent = user_blocks(s, sent, "I walk on", None)
+    assert not any(b["text"].startswith("<setting>") for b in blocks)
+    history = [{"role": "user", "content": [{"type": "text", "text": t} for t in texts]},
+               {"role": "assistant", "content": [{"type": "text", "text": "Fog rolls in."}]}]
+    assert clean_history(history)[0]["content"][1]["text"] == texts[1]  # (kept as the game's own block)
+    assert user_blocks(GameState(premade()), None, "hi", None)[1][3] == ""  # (Fantasy: no setting block)
+
+
+def test_story_says_which_setting_this_is():
+    from quill import commands
+    out = commands.handle(in_marches(), Dice(), "/story")
+    text = out.events[0].text
+    assert text.startswith("[b]🌍 The Grey Marches[/b]: A land of fog") and "random adventure" in text
+    assert "🌍" not in commands.handle(GameState(premade()), Dice(), "/story").events[0].text

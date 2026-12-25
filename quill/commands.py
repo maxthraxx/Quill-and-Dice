@@ -47,7 +47,7 @@ HELP = _JUST_SAY + """: "I sneak up and shoot the goblin", "I ask the innkeeper 
   [b #7aa2f7]/abilities[/]             Your six abilities, what each is for, and how the numbers work
   [b #7aa2f7]/skills[/]                Your skills and their bonuses
   [b #7aa2f7]/quests[/]                Your quests, with a short diary of what's happened on each
-  [b #7aa2f7]/story[/]                 The story you're playing, and how it ends   [dim](picked with a new hero)[/dim]
+  [b #7aa2f7]/story[/]                 Your setting and story, and how it ends   [dim](picked with a new hero)[/dim]
   [b #7aa2f7]/features[/]              What each of your powers does, and the uses left   [dim](/features second wind uses one)[/dim]
 {spell_lines}  [b #7aa2f7]/people[/]                How the people you've met feel about you, and why
   [b #7aa2f7]/party[/]                 Your companions: their stats, skills and orders   [dim](/order gives one)[/dim]
@@ -521,9 +521,11 @@ def party_text(state) -> str:
 
 
 def c_story(state, dice, arg):
-    """/story: which written story this is, and how it ends (nothing the player hasn't found)."""
+    """/story: the setting and the written story this is, and how it ends (nothing the player hasn't found)."""
     from .stories import story_text
-    return Outcome([Event("system", story_text(state))])
+    from .worlds import setting_text
+    setting = setting_text(state)
+    return Outcome([Event("system", (setting + "\n" if setting else "") + story_text(state))])
 
 
 def c_party(state, dice, arg):

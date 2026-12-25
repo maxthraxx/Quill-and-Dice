@@ -29,7 +29,7 @@ from .data import items as I
 from .data import monsters as M
 from .data import origins as O
 from .data import spells as S
-from .events import untagged
+from .events import escape, untagged
 from .state import GameState, _data_dir
 
 EXAMPLES = Path(__file__).resolve().parent / "data" / "settings"  # copied into a new settings folder, to look at
@@ -619,4 +619,4 @@ def setting_text(state: GameState) -> str:
     w = state.world
     if not w:
         return ""
-    return f"🌍 Setting: {w['title']}" + (f". {w['blurb']}" if w.get("blurb") else "")
+    return f"[b]🌍 {escape(w['title'])}[/b]" + (f": {escape(w['blurb'])}" if w.get("blurb") else "")
