@@ -85,7 +85,10 @@ def build_your_own(ask: Ask, ask_name: AskName, ask_pronouns: AskPronouns | None
         if went is not None:  # (None: a step with nothing to ask, passed in the direction we're going)
             way = 1 if went else -1
         i += way
-    return choices.get("character") if i >= len(steps) else None
+    ch = choices.get("character") if i >= len(steps) else None
+    if ch is not None:
+        ch.is_partner = who == "partner"
+    return ch
 
 
 def _pick(ask: Ask, title: str, body: str, options: list[str]) -> int | None:
@@ -139,10 +142,18 @@ def _species(c: dict, ask: Ask, _name: AskName) -> bool | None:
                                 or O.SPECIES[order[0]].get("legacies")):
         c["species"], c["lineage"] = order[0], None  # (a world where heroes are only human: nothing to ask)
         return None
+    models = c.get("who") == "partner" and any(naming.model(sp) for sp in order)
+
+    def shown(sp: str) -> str:
+        return (naming.model(sp) or titled(sp)) if models else titled(sp)
+
+    def about(sp: str) -> str:
+        note = naming.model_note(sp) if models else ""
+        return (note + (f" (plays as a {titled(sp)}: {SPECIES_BLURBS[sp]})" if note else "")) or _blurb(
+            'species', sp, SPECIES_BLURBS)
     while True:
-        body = "\n\n".join(f"{i}. {titled(sp)}: {_blurb('species', sp, SPECIES_BLURBS)}"
-                           for i, sp in enumerate(order, 1))
-        i = _pick(ask, "🧝 Species", body, [titled(sp) for sp in order])
+        body = "\n\n".join(f"{i}. {shown(sp)}: {about(sp)}" for i, sp in enumerate(order, 1))
+        i = _pick(ask, "🤖 Model" if models else "🧝 Species", body, [shown(sp) for sp in order])
         if i is None:
             return False
         sp = order[i]

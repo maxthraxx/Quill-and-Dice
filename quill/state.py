@@ -202,6 +202,9 @@ def _world(saved) -> dict:
     w["guns"] = saved.get("guns") is True
     w["hackers"] = [h for h in saved.get("hackers") or [] if isinstance(h, str)] if isinstance(
         saved.get("hackers"), list) else []
+    models = saved.get("models") if isinstance(saved.get("models"), dict) else {}
+    w["models"] = {k: [v[0], v[1]] for k, v in models.items() if isinstance(k, str) and isinstance(v, list)
+                   and len(v) == 2 and all(isinstance(x, str) for x in v) and v[0].strip()}
     only = saved.get("only") if isinstance(saved.get("only"), dict) else {}
     w["only"] = {who: {k: [n for n in v if isinstance(n, str)] for k, v in kinds.items()
                        if k in ("class", "species") and isinstance(v, list)}
@@ -586,6 +589,9 @@ class GameState:
                 c.effects.remove(c.concentration)
             c.concentration = c.marked = None
         st._sanitize()
+        st.character.is_partner = False  # (saved as the hero: the partner is the other one)
+        if st.partner:
+            st.partner.is_partner = True  # (saves from before partners were marked)
         if st.partner:  # (the partner's sheet gets the same checks)
             spellbook.add_species_spells(st.partner)
             with st.acting_as("partner"):

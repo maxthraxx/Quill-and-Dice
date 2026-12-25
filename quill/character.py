@@ -149,6 +149,7 @@ class Character:
     background: str | None = None
     subclass: str | None = None
     pronouns: str = ""  # "she/her", "he/him", "they/them" or the player's own; "" in saves from before it was asked
+    is_partner: bool = False  # a hero's partner (their species is shown as the setting's model, if it has one)
     backstory: str = ""  # a few sentences about the hero's past, written by the player (optional), for the GM
     # Every name the backstory has ever had, kept when it's changed or cleared: people from it stay story only
     # (they never join or fight), so rewriting the backstory can't turn an old friend into a companion.
@@ -791,10 +792,17 @@ class Character:
         return naming.money(" · ".join(parts) or "0 gp")  # (in a setting, its own coins: "12 Crowns")
 
     @property
+    def species_shown(self) -> str:
+        """Their species as the game shows it: 'Wood Elf'; a partner's model in a setting with them ('Scout
+        model')."""
+        model = naming.model(self.species) if self.is_partner else ""
+        return model or (rules.titled(self.lineage) if self.lineage and self.species == "elf"
+                         else "-".join(rules.titled(p) for p in self.species.split("-")))
+
+    @property
     def summary_line(self) -> str:
         """e.g. 'Wood Elf Ranger 3 (Hunter) · Soldier'"""
-        who = (rules.titled(self.lineage) if self.lineage and self.species == "elf"
-               else "-".join(rules.titled(p) for p in self.species.split("-")))
+        who = self.species_shown
         sub = f" ({C.SUBCLASSES.get(self.subclass, self.subclass)})" if self.subclass and self.level >= 3 else ""
         bg = f" · {rules.titled(self.background)}" if self.background else ""
         return f"{who} {rules.titled(self.cls)} {self.level}{sub}{bg}"
@@ -869,7 +877,8 @@ class Character:
             extras.append(f"advantage on saves against being {' or '.join(sp['save_adv_vs'])}")
         if sp.get("save_adv"):
             extras.append(f"advantage on {'/'.join(sp['save_adv'])} saves")
-        lines.append(f"{t(self.species)} traits: {', '.join(traits)}" + (f" ({'; '.join(extras)})" if extras else "") + ".")
+        lines.append(f"{self.species_shown if self.is_partner and naming.model(self.species) else t(self.species)} "
+                     f"traits: {', '.join(traits)}" + (f" ({'; '.join(extras)})" if extras else "") + ".")
         feats = [f for lvl in range(1, self.level + 1) for f in C.features_at(self.cls, lvl)
                  if f != "Ability Score Improvement"]
         lines.append(f"{t(self.cls)} features: {', '.join(feats)}.")

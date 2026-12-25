@@ -74,6 +74,7 @@ class Hero:
     abilities: dict[str, int]
     backstory: str = ""
     gear: list = field(default_factory=list)  # (D&D name, how many) they start with, from a "Gear:" line
+    partner: bool = False  # one of the ready-made partners
 
 
 @dataclass
@@ -93,6 +94,7 @@ class World:
     guns: bool = False  # modern guns are here ("Guns: yes"): handguns, rifles... that hold a few shots and reload
     gear: list = field(default_factory=list)  # (D&D name, how many) every new hero and partner starts with
     only: dict = field(default_factory=dict)  # "hero" / "partner" -> "class" / "species" -> the only D&D names
+    models: dict = field(default_factory=dict)  # species -> [a partner's model name, note] ("## Partner models")
     folder: str = ""
 
     def as_saved(self) -> dict:
@@ -103,7 +105,8 @@ class World:
                 "removed": {k: list(v) for k, v in self.removed.items() if v},
                 "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
                 "partner": self.partner, "hacking": self.hacking, "hackers": list(self.hackers), "guns": self.guns,
-                "only": {who: {k: list(v) for k, v in kinds.items()} for who, kinds in self.only.items()}}
+                "only": {who: {k: list(v) for k, v in kinds.items()} for who, kinds in self.only.items()},
+                "models": {k: list(v) for k, v in self.models.items()}}
 
 
 def _lines(text: str) -> list[str]:
@@ -300,7 +303,35 @@ def _money(body: list[str], world: World, problems: list[str]) -> None:
             world.money[unit] = new
 
 
-def _hero(name: str, body: list[str], world: World, problems: list[str]) -> Hero | None:
+def _models(body: list[str], where: str, world: World, problems: list[str]) -> None:
+    """"- Dwarf = Security model: tough, resists viruses": a partner of that species is that model here (a hero
+    keeps the species' own name, so a world of humans can still have partners of every kind)."""
+    for line in body:
+        item = _item(line)
+        if item is None or "=" not in item:
+            continue
+        old, _, rest = item.partition("=")
+        new, _, note = rest.partition(":")
+        old, new = _plain(old).strip(" ."), _plain(new).strip(" .")
+        found = known("species", old)
+        if not found:
+            problems.append(_unknown("species", old, where))
+        elif not new or len(new) > NAME_MAX:
+            problems.append(f"{where}: \"{old}\" needs a model name after the = (at most {NAME_MAX} letters).")
+        elif not world.partner:
+            problems.append(f"{where}: but world.md doesn't say \"Partner: yes\".")
+            return
+        else:
+            sp = found[0].split(" (")[0]
+            if sp in world.models:
+                problems.append(f"{where}: {sp.title()} is a model twice: give it one name.")
+            elif any(naming.clean(n) == naming.clean(new) for n, _ in world.models.values()):
+                problems.append(f"{where}: two species are both called {new}.")
+            else:
+                world.models[sp] = [new, _plain(note)[:NOTE_MAX]]
+
+
+def _hero(name: str, body: list[str], world: World, problems: list[str], partner: bool = False) -> Hero | None:
     """"### Mara Vell" with "Hunter, Marcher, Gravedigger (she/her)", "Abilities: STR 12, ..." and a backstory."""
     where = f"heroes.md, {name}"
     lines = [_plain(x) for x in body if _plain(x)]
@@ -319,6 +350,8 @@ def _hero(name: str, body: list[str], world: World, problems: list[str]) -> Hero
         for r in world.renames:  # (the world's name, or the D&D one)
             if r.kind == kind and naming.clean(r.new) == real:
                 real = r.old
+        if partner and kind == "species":  # (a partner's model: "Security model")
+            real = next((sp for sp, (n, _) in world.models.items() if naming.clean(n) == real), real)
         found = known(kind, real)
         if not found:
             problems.append(_unknown(kind, part, where))
@@ -357,7 +390,7 @@ def _hero(name: str, body: list[str], world: World, problems: list[str]) -> Hero
         problems.append(f"{where}: the backstory is too long: at most {BACKSTORY_MAX} characters.")
         return None
     return Hero(name[:40], cls, sp, lineage, background, pronouns.group(1).lower() if pronouns else "they/them",
-                abilities, backstory, gear)
+                abilities, backstory, gear, partner)
 
 
 GEAR_MOST = 12  # different things on a "Starting gear:" or "Gear:" line
@@ -405,6 +438,8 @@ def _heroes(text: str, world: World, problems: list[str]) -> None:
         kind = _HERO_SECTIONS.get(low)
         if kind:
             _renames(kind, body, f"heroes.md, {heading}", world, problems)
+        elif low in ("partner models", "models"):
+            _models(body, f"heroes.md, {heading}", world, problems)
         elif low in ("ready-made heroes", "ready made heroes", "heroes", "ready-made partners", "ready made partners",
                      "partners"):
             into = world.partners if "partner" in low else world.heroes
@@ -413,7 +448,7 @@ def _heroes(text: str, world: World, problems: list[str]) -> None:
                 m = re.match(r"###\s*(.*)", line)
                 if m:
                     if hero:
-                        made = _hero(hero, lines, world, problems)
+                        made = _hero(hero, lines, world, problems, partner=into is world.partners)
                         if made:
                             into.append(made)
                     hero, lines = _plain(m.group(1)), []
@@ -687,6 +722,11 @@ Rifle. Each holds a few shots, and reloading is a Bonus Action. The old Pistol a
 only be those (in this world's names or D&D's); "Partner classes:" and "Partner species:" lines do the same for
 partners. Leave them out and anything not marked Not in this world is allowed.)
 
+(In a world with partners, a "## Partner models" section in heroes.md, with lines like "- Dwarf = Security
+model: tough, resists viruses", makes each partner of that species that model: a partner's sheet shows the
+model, while a hero of that species keeps its own name. A ready-made partner can name its model in place of the
+species.)
+
 (Add a line like "Starting gear: Lantern, 2 Torches" and every new hero here, and their partner, starts with it
 on top of their class's gear. A ready-made hero in heroes.md can have their own line too, like "Gear: Handgun,
 30 Bullets".)
@@ -747,6 +787,7 @@ def make_hero(hero: Hero, name: str | None = None, level: int = 3):
     for item, qty in hero.gear:  # (their own, from heroes.md)
         ch.add_item(item, qty)
     ch.pronouns = hero.pronouns
+    ch.is_partner = hero.partner
     ch.backstory = hero.backstory
     ch.remember_backstory_names()
     return ch
@@ -785,6 +826,11 @@ def gm_text(state: GameState) -> str:
     money = w.get("money", {})
     if money:
         lines.append("- money: " + ", ".join(f"{u} = {n}" for u, n in money.items()))
+    models = w.get("models", {})
+    if models:
+        lines += ["", ("Partners here are models, each a D&D species (a hero is only ever the species' own name): the "
+                       "D&D species, then the model, which plays exactly like it:")]
+        lines += [f"- {sp} = {name}" + (f" ({note})" if note else "") for sp, (name, note) in models.items()]
     removed = w.get("removed", {})
     if removed:
         lines += ["", "Not in this world (never use them; the app refuses them):"]

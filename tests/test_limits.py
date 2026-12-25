@@ -81,3 +81,47 @@ def test_the_gm_is_told_the_limits(tmp_path):
     worlds.begin(s, world)
     text = worlds.gm_text(s)
     assert "heroes can only be these (D&D names): classes fighter, rogue, ranger; species human" in text
+
+
+MODELS = ("\n## Partner models\n- Human = Standard model: an all-rounder\n- Halfling = Pocket model: small and "
+          "lucky\n")
+
+
+def test_partner_models_rename_a_species_for_partners_only(tmp_path):
+    folder = tmp_path / "Model Marches"
+    shutil.copytree(MARCHES, folder)
+    (folder / "world.md").write_text((folder / "world.md").read_text().replace("\n", "\nPartner: yes\n", 1))
+    partners = PARTNERS.replace("Scholar, Marcher, Archivist", "Scholar, Pocket model, Archivist")
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text() + MODELS + partners)
+    world, problems = worlds.read(folder)
+    assert problems == [], problems
+    assert world.models["halfling"] == ["Pocket model", "small and lucky"]
+    wisp = world.partners[0]
+    assert wisp.species == "halfling" and wisp.partner
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    s.partner = worlds.make_hero(wisp)
+    worlds.begin(s, world)
+    assert s.partner.is_partner and not s.character.is_partner
+    assert s.partner.summary_line.startswith("Pocket model Scholar 3")
+    assert "Pocket model traits" in s.partner.gm_sheet()
+    assert not s.character.summary_line.startswith("Standard")  # (Mara is a Marcher: a hero keeps the species)
+    assert "halfling = Pocket model (small and lucky)" in worlds.gm_text(s)
+    back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))
+    assert back.partner.is_partner and back.partner.summary_line.startswith("Pocket model")
+    naming.use(world.as_saved())
+    try:
+        species, _ = offered(creation._species, "partner")
+        assert "Pocket model" in species and "Standard model" in species
+        hero_species, _ = offered(creation._species, "hero")
+        assert "Pocket model" not in hero_species and "Hillfolk" in hero_species
+    finally:
+        naming.use(None)
+
+
+def test_partner_models_are_checked(tmp_path):
+    folder = tmp_path / "Bad Models"
+    shutil.copytree(MARCHES, folder)
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text() + "\n## Partner models\n- Robot = Tin "
+                                      "model\n- Dwarf = Security model\n")
+    _, problems = worlds.read(folder)
+    assert any("Robot" in p for p in problems) and any("Partner: yes" in p for p in problems), problems

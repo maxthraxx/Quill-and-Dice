@@ -1132,8 +1132,9 @@ class DungeonApp(App):
         if not ready:
             self._build_partner(state)
             return
-        body = "\n\n".join(f"{i}. {titled(p.cls)}: {p.name}. {p.backstory.split('. ')[0].rstrip('.')}."
-                           for i, p in enumerate(ready, 1))
+        body = "\n\n".join(f"{i}. {titled(p.cls)}: {p.name}" + (f" ({naming.model(p.species)})" if
+                                                                   naming.model(p.species) else "")
+                           + f". {p.backstory.split('. ')[0].rstrip('.')}." for i, p in enumerate(ready, 1))
         body = (f"{hero.name} has a partner: a second hero who levels up with them, and that you play too. "
                 f"Flip between them with F3 or /partner.\n\n{body}\n\nOr build your own partner.")
         labels = [f"{titled(p.cls)}: {p.name}" for p in ready] + ["Build your own partner", "Cancel"]

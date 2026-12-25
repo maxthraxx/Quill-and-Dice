@@ -16,6 +16,7 @@ _MONEY: dict[str, str] = {}  # "gp" / "sp" / "cp" -> the world's name for it
 _NOTES: dict[tuple[str, str], str] = {}  # (kind, D&D name) -> the setting's note on it
 _LINEAGES: dict[str, list[str]] = {}  # species -> the only lineages in this world
 _ONLY: dict[str, dict[str, set[str]]] = {}  # "hero" / "partner" -> kind -> the only D&D names they can be
+_MODELS: dict[str, tuple[str, str]] = {}  # species -> (a partner's name for it, a note): "dwarf" -> "Security model"
 _WORLD: list[dict | None] = [None]  # the world in use, as given to use()
 _IN_TEXT: list[re.Pattern | None] = [None]  # renamed names of two words or more, as written in the game's text
 KINDS = ("class", "species", "background", "gear", "spell", "monster")
@@ -35,6 +36,7 @@ def use(world: dict | None) -> None:
     _NOTES.clear()
     _LINEAGES.clear()
     _ONLY.clear()
+    _MODELS.clear()
     for r in (world or {}).get("renames", []):
         _SHOWN[r["old"]] = r["new"]
         if r.get("note"):
@@ -46,6 +48,8 @@ def use(world: dict | None) -> None:
         _GONE[kind] = set(names)
     _MONEY.update((world or {}).get("money", {}))
     _LINEAGES.update((world or {}).get("lineages", {}))
+    for sp, (name, note) in ((world or {}).get("models") or {}).items():
+        _MODELS[sp] = (name, note)
     for who, kinds in ((world or {}).get("only") or {}).items():
         _ONLY[who] = {kind: set(names) for kind, names in kinds.items() if names}
     long = sorted((o for o in _SHOWN if " " in o and "(" not in o), key=len, reverse=True)
@@ -110,6 +114,20 @@ def allowed(kind: str, name: str, who: str = "hero") -> bool:
     the setting's "Hero classes:" (or "Partner species:"...) line, if it has one."""
     only = _ONLY.get(who, {}).get(kind)
     return not gone(kind, name) and (not only or clean(name) in only)
+
+
+def model(species: str) -> str:
+    """A partner of this species is this model here ("dwarf" -> "Security model"), or ""."""
+    return _MODELS.get(clean(species).split(" (")[0], ("", ""))[0]
+
+
+def model_note(species: str) -> str:
+    return _MODELS.get(clean(species).split(" (")[0], ("", ""))[1]
+
+
+def model_species(name: str) -> str:
+    """The species a partner model is ("security model" -> "dwarf"), or ""."""
+    return next((sp for sp, (n, _) in _MODELS.items() if clean(n) == clean(name)), "")
 
 
 def note(kind: str, name: str) -> str:

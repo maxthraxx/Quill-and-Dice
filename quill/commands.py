@@ -761,7 +761,7 @@ def features_text(ch) -> str:
             traits += [f"  [b]{titled(spell)}[/b] [dim](free)[/dim]  [#7aa2f7]{left}/{mx} left[/]",
                        (f"      [dim]A spell from your species you can cast once per long rest without a slot. "
                         f"(/cast {spell})[/dim]")]
-    groups[titled(ch.species)] = traits
+    groups[ch.species_shown if ch.is_partner else titled(ch.species)] = traits
     feats = []
     for f in ch.feats:
         left = next((f"  [#7aa2f7]{lft}/{mx} left[/]" for n, lft, mx in loose if f.startswith(n)), "")
