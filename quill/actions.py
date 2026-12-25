@@ -717,6 +717,14 @@ def drop_concentration(state: GameState, expired: bool = False) -> list[Event]:
         back_events.extend(end_shape(state))
     if spell in ch.effects:
         ch.effects.remove(spell)
+    mate = state.partner
+    if mate is not None and mate.choices.pop(f"{spell} from", None):  # (cast on the other of the pair)
+        if spell in mate.effects:
+            mate.effects.remove(spell)
+        if spell == "greater invisibility" and "invisible" in mate.conditions and not mate.hide_invisible:
+            mate.conditions.remove("invisible")
+            mate.condition_timers.pop("invisible", None)
+        back_events.append(info(f"[#bb9af7]{mate.name} loses {titled(spell)}.[/]", f"{mate.name}'s {spell} ends"))
     if spell == "hunter's mark":
         ch.marked = None
     lethargy = []
@@ -1985,7 +1993,18 @@ def end_of_turn_conditions(state: GameState, dice: Dice) -> list[Event]:
 
 
 def expire_conditions(state: GameState, end_of_combat: bool = False) -> list[Event]:
-    """Remove conditions whose time is up. Round-based ones end with the fight."""
+    """Remove conditions whose time is up. Round-based ones end with the fight. For the hero and their partner:
+    time passes for the one not being played too."""
+    events = _expire_one(state, end_of_combat)
+    mate = state.partner  # (the one not being played: the partner, or the hero while playing the partner)
+    if mate is not None:
+        from .voice import about
+        with state.acting_as("hero" if state.acting == "partner" else "partner"):
+            events += about(_expire_one(state, end_of_combat), mate.name, mate.pronouns)
+    return events
+
+
+def _expire_one(state: GameState, end_of_combat: bool = False) -> list[Event]:
     ch = state.character
     events: list[Event] = []
     for c, t in list(ch.condition_timers.items()):

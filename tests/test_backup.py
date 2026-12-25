@@ -195,3 +195,32 @@ def test_a_machine_pulling_away_takes_the_free_swing(tmp_path):
     out = commands.handle(s, Dice(Scripted([19] + [6] * 20)), "/move away").events
     assert any("pulls away" in e.text for e in out), [e.text for e in out]
     assert robot.hp < before and wisp.hp == wisp.hp_max
+
+
+def test_a_buff_cast_on_the_other_one_lasts_while_the_caster_concentrates(tmp_path):
+    s = pair(tmp_path)
+    mara, wisp = s.hero, s.the_partner
+    wisp.spells += ["shield of faith", "bless"]
+    ac = mara.ac
+    commands.handle(s, Dice(), "/partner")
+    out = commands.handle(s, Dice(), "/cast shield of faith on mara").events
+    assert mara.ac == ac + 2 and "shield of faith" not in wisp.effects and wisp.concentration == "shield of faith"
+    assert not any("+2 AC for you" in e.text for e in out)
+    back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))  # (kept on loading: Wisp still holds it)
+    assert "shield of faith" in back.hero.effects
+    commands.handle(s, Dice(), "/cast bless mara")  # (a new concentration spell: the shield ends)
+    assert mara.ac == ac and "bless" in mara.effects and "shield of faith" not in mara.effects
+    wisp.concentration = None  # (as if lost without the game noticing: a hand-edited save)
+    back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))
+    assert "bless" not in back.hero.effects
+
+
+def test_time_passes_for_the_one_not_being_played(tmp_path):
+    s = pair(tmp_path)
+    wisp = s.the_partner
+    commands.handle(s, Dice(), "/partner")
+    commands.handle(s, Dice(), "/cast mage armor")
+    assert "mage armor" in wisp.effects
+    commands.handle(s, Dice(), "/partner")  # (back to Mara: Wisp's Mage Armor still runs out after 8 hours)
+    gm_tools.dispatch(s, Dice(), "set_scene", {"advance_minutes": 9 * 60})
+    assert "mage armor" not in wisp.effects

@@ -173,9 +173,9 @@ def turn_options(state: GameState) -> list[tuple[str, list[str]]]:
     mate = other(state)
     on = f" on {mate.name.split()[0].lower()}" if mate else ""
 
-    def helpful(time: str) -> list[str]:
-        return [f"/cast {k}{on if S.SPELLS[k]['kind'] == 'heal' else ''}" for k in combat._castable(state, time)
-                if not harmful(k, S.SPELLS[k]) and S.SPELLS[k]["kind"] in ("heal", "buff", "temphp", "aid")]
+    def helpful(time: str) -> list[str]:  # (healing, and buffs that can go on someone else: on the other one)
+        return [f"/cast {k}{on}" for k in combat._castable(state, time)
+                if S.SPELLS[k]["kind"] == "heal" or k in combat.OTHER_BUFFS]
     bonus = helpful("bonus") if not enc.bonus_used else []
     action += helpful("action") if not enc.action_used else []
     out = [(part, cmds) for part, cmds in (("Action", action), ("Bonus action", bonus)) if cmds]

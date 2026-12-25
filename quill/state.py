@@ -626,12 +626,18 @@ class GameState:
         if c.concentration and c.concentration not in c.spells and c.concentration not in I.ITEMS:  # (a djinni ring)
             c.concentration = c.concentration_until = None
         keep = []  # each buff needs its spell's timer (in a fight, Shield's one round needs none)
+        mate = self.partner  # (a buff the other one cast on them lasts while they concentrate on it)
         for e in dict.fromkeys(c.effects):
             sp = S.SPELLS.get(e)
+            held = bool(mate and c.choices.get(f"{e} from") and mate.concentration == e)
             if e == "hidden" or (e in ("shield spell", "rage", "backing up") and self.encounter) or (
                     e in C.TIMED_FEATURES and e in c.effect_until) or sp and (
-                    e == c.concentration if sp.get("concentration") else not sp.get("minutes") or e in c.effect_until):
+                    e == c.concentration or held if sp.get("concentration")
+                    else not sp.get("minutes") or e in c.effect_until):
                 keep.append(e)
+        for e in [k[:-5] for k in c.choices if k.endswith(" from")]:
+            if e not in keep:
+                c.choices.pop(f"{e} from", None)
         c.effects = [e for e in keep if e != "rage" or c.cls == "barbarian"]  # (Rage: only in a fight, for a barbarian)
         if not self.encounter:
             for e, until in list(c.effect_until.items()):

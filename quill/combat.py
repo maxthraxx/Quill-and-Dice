@@ -319,6 +319,10 @@ def start_combat(state: GameState, dice: Dice, enemies: list[dict], surprise: st
 
 MARK_AWAY = "away"  # ch.marked when Hunter's Mark (or Hex) is on a creature that left the fight alive
 MARKS = {"hunter's mark": "force", "hex": "necrotic"}  # spells that mark one foe for extra damage on every hit
+# Buffs a caster can put on someone else (here: the other of a hero and their partner, named as the target).
+OTHER_BUFFS = ("bless", "shield of faith", "resistance", "heroism", "protection from evil and good", "enhance ability",
+               "stoneskin", "protection from energy", "protection from poison", "death ward", "freedom of movement",
+               "greater invisibility", "haste", "foresight", "mind blank")
 
 
 def mark_can_move(state: GameState) -> bool:
@@ -7071,6 +7075,34 @@ def lands_aid(state: GameState, dice: Dice, targets: list[str] | None = None, he
     return events + _check_end(state)
 
 
+def _for_mate(state: GameState, key: str, targets: list[str] | None) -> bool:
+    """A buff cast on the other of the hero and their partner (named as its target)."""
+    mate = backup.other(state) if state.the_partner else None
+    said = " ".join(targets or []).lower().strip().removeprefix("on ")
+    return bool(mate and key in OTHER_BUFFS and said and mate.name.lower().startswith(said))
+
+
+def _buff_mate(state: GameState, key: str, sp: dict, choice: str | None) -> list[Event]:
+    """The buff goes on the other one. A concentration one lasts while the caster keeps it up (dropping it ends
+    theirs too: actions.drop_concentration)."""
+    from . import voice
+    mate = backup.other(state)
+    if key not in mate.effects:
+        mate.effects.append(key)
+    if sp.get("concentration"):
+        mate.choices[f"{key} from"] = state.character.name
+    elif sp.get("minutes"):
+        mate.effect_until[key] = state.clock + sp["minutes"]
+    if choice:
+        mate.choices[key] = choice.lower()
+    if key == "greater invisibility" and "invisible" not in mate.conditions:
+        mate.conditions.append("invisible")
+        mate.hide_invisible = False
+    line = Event("info", f"   ✨ {escape_markup(mate.name)}: {sp['desc']}" + (f" ({choice})" if choice else ""),
+                 f"{mate.name} is under {titled(key)} (cast by {state.character.name})")
+    return voice.about([line], mate.name, mate.pronouns)
+
+
 def _use_giant_ancestry(ch, t: Combatant) -> bool:
     fire = ch.lineage == "fire"
     name, extra = ("Fire's Burn", "1d10 fire damage") if fire else ("Frost's Chill", "1d6 cold damage and slow it")
@@ -8948,6 +8980,8 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
                                "tell how it helps)"))
         else:
             events += heal_ally(state, patient, amount) if patient else actions.heal_player(state, amount)
+    elif kind == "buff" and _for_mate(state, key, targets):
+        events += _buff_mate(state, key, sp, choice)
     elif kind == "buff":
         if key in MARKS:
             t = chosen[0]
