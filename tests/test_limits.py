@@ -271,3 +271,30 @@ def test_a_setting_can_rename_subclasses(tmp_path):
     (folder / "heroes.md").write_text((folder / "heroes.md").read_text().replace("Life = ", "Necromancy = "))
     _, problems = worlds.read(folder)
     assert any("subclass called" in p for p in problems), problems
+
+
+def test_hero_magic_no_turns_a_heros_magic_initiate_into_skilled(tmp_path):
+    from quill.character import build_character
+    world, problems = limited(tmp_path, "Hero magic: no\nBackground question: What did you do before the war?\n")
+    assert problems == [] and world.hero_magic is False
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    worlds.begin(s, world)
+    scores = {"STR": 15, "DEX": 14, "CON": 13, "INT": 12, "WIS": 10, "CHA": 8}
+    try:
+        hero = build_character("A", "human", "fighter", scores, level=3, background="acolyte")
+        assert "magic initiate (cleric)" not in hero.feats and hero.spells == []
+        plain = build_character("B", "human", "fighter", scores, level=3, background="soldier")
+        assert len(hero.skill_profs) == len(plain.skill_profs) + 3  # (Skilled twice: human and background)
+        mate = build_character("C", "human", "cleric", scores, level=3, background="acolyte", who="partner")
+        assert "magic initiate (cleric)" in mate.feats  # (partners keep their magic)
+        seen = []
+        creation._background({"who": "hero"}, lambda title, body, options: seen.append(body), None)
+        assert seen[0].startswith("What did you do before the war?") and "feat Magic Initiate" not in seen[0]
+        back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))
+        assert back.world["hero_magic"] is False
+        assert back.world["background_question"] == "What did you do before the war?"
+    finally:
+        naming.use(None)
+    assert "magic initiate (cleric)" in build_character("D", "human", "fighter", scores, background="acolyte").feats
+    _, problems = limited(tmp_path / "b", "Background question: no question mark\n")
+    assert any("should be a question" in p for p in problems), problems

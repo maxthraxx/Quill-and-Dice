@@ -51,6 +51,7 @@ _HERO_SECTIONS = {"classes": "class", "class": "class", "species": "species", "b
                   "background": "background", "subclasses": "subclass", "subclass": "subclass"}
 KIND_WORDS = {"class": "class", "species": "species", "background": "background", "gear": "item",
               "spell": "spell", "monster": "monster", "subclass": "subclass"}
+QUESTION_MAX = 120  # (a setting's background question)
 SECTION_KIND = {"heroes.md": None, "gear.md": "gear", "spells.md": "spell", "monsters.md": "monster"}
 
 
@@ -92,6 +93,8 @@ class World:
     heroes: list[Hero] = field(default_factory=list)
     partner: bool = False  # every hero here has a partner, a second hero made with them ("Partner: yes")
     partner_name: str = ""  # this world's word for a partner ("Partner name: DigiDaemon"): "" keeps "partner"
+    hero_magic: bool = True  # "Hero magic: no": heroes get no spells from a background (Magic Initiate: Skilled)
+    background_question: str = ""  # "Background question: What did you do before...?": "" keeps the usual one
     partners: list[Hero] = field(default_factory=list)  # ready-made ones
     hacking: bool = False  # hacking is a rule here ("Hacking: yes"): the hacking kit, systems, upgrades
     hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
@@ -109,6 +112,7 @@ class World:
                 "removed": {k: list(v) for k, v in self.removed.items() if v},
                 "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
                 "partner": self.partner, "partner_name": self.partner_name, "hacking": self.hacking,
+                "hero_magic": self.hero_magic, "background_question": self.background_question,
                 "hackers": list(self.hackers), "guns": self.guns,
                 "only": {who: {k: list(v) for k, v in kinds.items()} for who, kinds in self.only.items()},
                 "models": {k: list(v) for k, v in self.models.items()}}
@@ -641,11 +645,20 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
             limits.append((limit.group(1).lower().rstrip("s").replace("heroe", "hero"),
                            "species" if limit.group(2).lower() == "species" else "class", limit.group(3)))
             continue
-        m = re.match(r"\s*(partners?|hacking|guns)\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
+        m = re.match(r"\s*(partners?|hacking|guns|hero magic)\s*[:=]\s*(yes|no|true|false)\b", _plain(line),
+                     re.IGNORECASE)
+        question = re.match(r"\s*background question\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         trained = re.match(r"\s*trained in hacking\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         starting = re.match(r"\s*starting gear\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         called = re.match(r"\s*partner name\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
-        if called:
+        if question:
+            asked = question.group(1).strip()
+            if len(asked) > QUESTION_MAX or not asked.endswith("?"):
+                problems.append(f"world.md: \"Background question: {asked[:40]}\" should be a question (ending in ?) "
+                                f"of at most {QUESTION_MAX} letters.")
+            else:
+                world.background_question = asked
+        elif called:
             word = called.group(1).strip(" .")
             if not re.fullmatch(r"[A-Za-z][A-Za-z'-]{1,23}", word):
                 problems.append(f"world.md: \"Partner name: {word[:30]}\" should be one word, like \"Partner "
@@ -656,6 +669,8 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
             gear = starting.group(1)
         elif m and m.group(1).lower() == "hacking":
             world.hacking = m.group(2).lower() in ("yes", "true")
+        elif m and m.group(1).lower() == "hero magic":
+            world.hero_magic = m.group(2).lower() in ("yes", "true")
         elif m and m.group(1).lower() == "guns":
             world.guns = m.group(2).lower() in ("yes", "true")
         elif m:
@@ -784,6 +799,11 @@ backgrounds are trained with the kit; partners can also install a Hacking Module
 (Add a line "Guns: yes" for a world with modern guns: the Handgun, Revolver, Rifle, Shotgun and Automatic
 Rifle. Each holds a few shots, and reloading is a Bonus Action. The old Pistol and Musket are in every world.)
 
+(Add a line "Hero magic: no" for a world where heroes can't cast spells: a background that would give a hero
+Magic Initiate (a few spells) gives them Skilled instead (three more skills). Partners keep it. And a line like
+"Background question: What did you do before you joined the watch?" changes what building a hero asks when
+they pick a background.)
+
 (Add lines like "Hero classes: Fighter, Rogue, Monk, Barbarian" and "Hero species: Human" and heroes here can
 only be those (in this world's names or D&D's); "Partner classes:" and "Partner species:" lines do the same for
 partners. Leave them out and anything not marked Not in this world is allowed.)
@@ -863,7 +883,7 @@ def make_hero(hero: Hero, name: str | None = None, level: int = 3, who: int = 0,
     picked_name, pronouns = names[who] if 0 <= who < len(names) else names[0]
     ch = build_character(name or picked_name, hero.species, cls, dict(hero.class_abilities.get(cls) or hero.abilities),
                          level=level, background=hero.background, lineage=hero.lineage, background_gear=False,
-                         buy=[("potion of healing", 50)])
+                         buy=[("potion of healing", 50)], who="partner" if hero.partner else "hero")
     for item, qty in hero.gear:  # (their own, from heroes.md)
         ch.add_item(item, qty)
     ch.pronouns = pronouns

@@ -1147,16 +1147,26 @@ def skilled_picks(cls: str, have: list[str]) -> list[str]:
     return [s for s in dict.fromkeys(order) if s not in have]
 
 
+def origin_feat(background: str, who: str = "hero") -> str:
+    """The feat this background gives: in a world with "Hero magic: no", a hero's Magic Initiate is Skilled (three
+    more skills) instead, since they can't cast spells there. who: "partner" for one (they can)."""
+    feat = O.BACKGROUNDS[background]["feat"]
+    world = naming.current() or {}
+    return "skilled" if who != "partner" and world.get("hero_magic") is False and feat.startswith("magic initiate") \
+        else feat
+
+
 def build_character(name: str, species: str, cls: str, abilities: dict[str, int], level: int = 1,
                     background: str = "soldier", background_bonus: dict[str, int] | None = None,
                     lineage: str | None = None, skills: list[str] | None = None,
                     species_skill: str | None = None, expertise: list[str] | None = None,
                     skilled: list[str] | None = None, masteries: list[str] | None = None, fighting_style: str | None = None,
-                    background_gear: bool = True, buy: list[tuple[str, int]] | None = None) -> Character:
+                    background_gear: bool = True, buy: list[tuple[str, int]] | None = None,
+                    who: str = "hero") -> Character:
     """Make a character the 2024 way: class, then background (which raises ability scores), then species.
 
     abilities are the scores before the background's increase (e.g. the standard array 15,14,13,12,10,8).
-    background_bonus: +2/+1 or +1/+1/+1 among the background's three abilities.
+    background_bonus: +2/+1 or +1/+1/+1 among the background's three abilities. who: "partner" for a partner.
     """
     data = C.CLASSES[cls]
     bg = O.BACKGROUNDS[background]
@@ -1199,14 +1209,17 @@ def build_character(name: str, species: str, cls: str, abilities: dict[str, int]
         skill_list += [s for s in lore if s not in skill_list][:3]
     from .hacking import KIT
     tools = [KIT] if KIT in (skilled or []) else []  # (Skilled's pick in a world with hacking)
-    if "skilled" in (bg["feat"], sp.get("origin_feat")):  # Skilled: three more of your choice
-        picks = [s for s in dict.fromkeys(skilled or []) if s in rules.SKILLS and s not in skill_list][:3 - len(tools)]
-        skill_list += picks + skilled_picks(cls, skill_list + picks)[:3 - len(picks) - len(tools)]
+    bg_feat = origin_feat(background, who)
+    twice = [bg_feat, sp.get("origin_feat")].count("skilled")  # (a human with Skilled from a background too)
+    if twice:  # Skilled: three more of your choice (each time)
+        n = 3 * twice
+        picks = [s for s in dict.fromkeys(skilled or []) if s in rules.SKILLS and s not in skill_list][:n - len(tools)]
+        skill_list += picks + skilled_picks(cls, skill_list + picks)[:n - len(picks) - len(tools)]
     else:
         tools = []
 
     weapons = list(data["weapons"])
-    feats = [bg["feat"]]
+    feats = [bg_feat]
     if sp.get("origin_feat"):
         feats.append(sp["origin_feat"])
     style = fighting_style or data.get("fighting_style")

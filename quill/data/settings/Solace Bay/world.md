@@ -8,6 +8,8 @@ Guns: yes
 Trained in hacking: Wizard, Rogue, Sage
 Hero classes: Fighter, Rogue, Monk, Barbarian
 Hero species: Human
+Hero magic: no
+Background question: What did you do before you became an investigator?
 Starting gear: Hacking Kit
 
 ## The world

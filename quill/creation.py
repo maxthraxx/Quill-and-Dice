@@ -20,6 +20,7 @@ from .character import (
     build_character,
     clean_backstory,
     clean_pronouns,
+    origin_feat,
 )
 from .data import classes as C
 from .data import origins as O
@@ -243,8 +244,9 @@ def _background(c: dict, ask: Ask, _name: AskName) -> bool:
     for i, bg in enumerate(order, 1):
         b = O.BACKGROUNDS[bg]
         lines.append(f"{i}. {titled(bg)}: raises {'/'.join(b['abilities'])}; skills {', '.join(b['skills'])}; "
-                     f"feat {titled(b['feat'])}")
-    i = _pick(ask, "📜 Background", "What did you do before adventuring?\n\n" + "\n\n".join(lines),
+                     f"feat {titled(origin_feat(bg, c.get('who', 'hero')))}")
+    asked = (naming.current() or {}).get("background_question") or "What did you do before adventuring?"
+    i = _pick(ask, "📜 Background", asked + "\n\n" + "\n\n".join(lines),
               [titled(bg) for bg in order])
     if i is None:
         return False
@@ -335,14 +337,17 @@ def _skills(c: dict, ask: Ask, _name: AskName) -> bool:
         species_skill = pool[i]
         have.append(species_skill)
     skilled: list[str] = []
-    if "skilled" in (O.BACKGROUNDS[c["background"]]["feat"], sp.get("origin_feat")):
+    twice = [origin_feat(c["background"], c.get("who", "hero")), sp.get("origin_feat")].count("skilled")
+    if twice:
         from .hacking import KIT
         world = naming.current() or {}
         kit = world.get("hacking") and not {c["cls"], c["background"]} & set(world.get("hackers") or [])
-        for n in range(3):
+        for n in range(3 * twice):
             pool = ([KIT] if kit and KIT not in skilled else []) + [s for s in rules.SKILLS if s not in have]
-            i = _pick(ask, f"🧰 Skilled (feat), pick {n + 1} of 3",
-                      "Your Skilled feat gives you three more skills of your choice"
+            i = _pick(ask, f"🧰 Skilled (feat), pick {n + 1} of {3 * twice}",
+                      ("Your Skilled feat gives you three more skills of your choice" if twice == 1 else
+                       "You have the Skilled feat twice (from your species and your background): six more skills "
+                       "of your choice")
                       + (f", or training with the {titled(KIT)} (for hacking)." if KIT in pool else ".")
                       + (f" Picked so far: {', '.join(titled(s) for s in skilled)}." if skilled else ""),
                       [titled(s) for s in pool])
@@ -435,7 +440,7 @@ def _confirm(c: dict, ask: Ask, _name: AskName) -> bool:
     ch = build_character(c["name"], c["species"], c["cls"], c["abilities"], level=c["level"],
                          background=c["background"], background_bonus=c["bonus"], lineage=c["lineage"],
                          skills=c["skills"], species_skill=c["species_skill"], expertise=c["expertise"],
-                         skilled=c.get("skilled"), background_gear=c["background_gear"])
+                         skilled=c.get("skilled"), background_gear=c["background_gear"], who=c.get("who", "hero"))
     ch.pronouns = c.get("pronouns", "")
     ch.backstory = c.get("backstory", "")
     ch.remember_backstory_names()
