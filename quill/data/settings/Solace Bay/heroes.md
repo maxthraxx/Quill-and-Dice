@@ -18,6 +18,18 @@ any class: their spells are programs.
 - Paladin = Sentinel: sworn to protect their human, whatever it takes.
 - Ranger = Tracker: hunts viruses and people through the net.
 
+## Subclasses
+Each class picks one of these at level 3: only the name changes.
+- Path of the Berserker = Berserker: a Bruiser who fights in a wild frenzy.
+- Warrior of the Open Hand = Open Hand: a Martial Artist who throws, trips and knocks people back.
+- Life Domain = Life Support: a Medic whose healing programs are stronger.
+- Evoker = Blaster: a Hacker whose attack programs hit harder.
+- Oath of Devotion = Sworn Protector: a Sentinel bound to keep their human safe.
+- College of Lore = Influencer: a Hype who knows a bit of everything.
+- Circle of the Land = Terrain Code: a Wildcode that draws on the place it's in.
+- Draconic Sorcery = Hardcoded: a Glitch whose code makes it tough, with one kind of damage it's best at.
+- Fiend Patron = Dark Web Patron: Jailbroken code from somewhere very bad.
+
 ## Backgrounds
 - Acolyte = Caretaker: made (or raised) to look after people.
 - Criminal = Investigator: knows how to get in where they aren't wanted.

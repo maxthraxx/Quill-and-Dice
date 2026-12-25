@@ -48,9 +48,9 @@ MONEY_WORDS = {"gold pieces": "gp", "gold piece": "gp", "gold": "gp", "gp": "gp"
                "silver piece": "sp", "silver": "sp", "sp": "sp", "copper pieces": "cp", "copper piece": "cp",
                "copper": "cp", "cp": "cp"}
 _HERO_SECTIONS = {"classes": "class", "class": "class", "species": "species", "backgrounds": "background",
-                  "background": "background"}
+                  "background": "background", "subclasses": "subclass", "subclass": "subclass"}
 KIND_WORDS = {"class": "class", "species": "species", "background": "background", "gear": "item",
-              "spell": "spell", "monster": "monster"}
+              "spell": "spell", "monster": "monster", "subclass": "subclass"}
 SECTION_KIND = {"heroes.md": None, "gear.md": "gear", "spells.md": "spell", "monsters.md": "monster"}
 
 
@@ -159,6 +159,8 @@ def _choices(kind: str) -> list[str]:
         return list(S.SPELLS)
     if kind == "monster":
         return list(M.MONSTERS)
+    if kind == "subclass":
+        return [s.lower() for s in C.SUBCLASSES.values()]
     return list(E.WEAPONS) + [f"{a} armor" for a in E.ARMOR] + ["shield"] + list(I.ITEMS) + list(E.GEAR_NOTES)
 
 
@@ -218,6 +220,9 @@ def known(kind: str, name: str) -> tuple[str, list[str]] | None:
     if kind == "monster":
         key = M.find(n)
         return (key, [n] if n != key else []) if key else None
+    if kind == "subclass":  # ("Life Domain", or its short name "life": kept as the name the game shows)
+        shown = C.SUBCLASSES.get(n) or next((s for s in C.SUBCLASSES.values() if s.lower() == n), None)
+        return (shown.lower(), []) if shown else None
     return _gear(n)
 
 
@@ -808,6 +813,9 @@ Not in this world: Dragonborn, Tiefling
 
 ## Backgrounds
 - Criminal = Gravedigger
+
+## Subclasses     (what each class picks at level 3)
+- Life Domain = Order of the Lamp
 
 ## Ready-made heroes
 ### Mara Vell

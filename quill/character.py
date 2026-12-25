@@ -803,7 +803,8 @@ class Character:
     def summary_line(self) -> str:
         """e.g. 'Wood Elf Ranger 3 (Hunter) · Soldier'"""
         who = self.species_shown
-        sub = f" ({C.SUBCLASSES.get(self.subclass, self.subclass)})" if self.subclass and self.level >= 3 else ""
+        sub = (f" ({naming.shown(C.SUBCLASSES.get(self.subclass, self.subclass))})" if self.subclass and self.level >= 3
+               else "")
         bg = f" · {rules.titled(self.background)}" if self.background else ""
         return f"{who} {rules.titled(self.cls)} {self.level}{sub}{bg}"
 

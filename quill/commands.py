@@ -775,8 +775,8 @@ def features_text(ch) -> str:
                 continue
             seen.add(raw)
             sub, name = F.split(raw)
-            title = (f"{C.SUBCLASSES.get(ch.subclass, sub)} [dim](your {titled(ch.cls)} subclass)[/dim]" if sub
-                     else titled(ch.cls))
+            title = (f"{naming.shown(C.SUBCLASSES.get(ch.subclass, sub))} [dim](your {titled(ch.cls)} subclass)[/dim]"
+                     if sub else titled(ch.cls))
             groups.setdefault(title, []).extend(entry(name, note(raw, name)))
     sp = ch.species_data
     traits = []

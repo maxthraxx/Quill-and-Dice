@@ -252,3 +252,22 @@ def test_a_world_can_have_its_own_word_for_partners(tmp_path):
     assert naming.in_text("your partner") == "your partner"  # (a world without one: unchanged)
     _, problems = limited(tmp_path / "b", "Partner name: two words\n")
     assert any("should be one word" in p for p in problems), problems
+
+
+def test_a_setting_can_rename_subclasses(tmp_path):
+    folder = tmp_path / "Sub Marches"
+    shutil.copytree(MARCHES, folder)
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text().replace(
+        "## Backgrounds", "## Subclasses\n- Hunter = Fog-stalker\n- Life = Lamp-keeper\n\n## Backgrounds", 1))
+    world, problems = worlds.read(folder)
+    assert problems == [], problems
+    s = GameState(worlds.make_hero(world.heroes[0]))  # (Mara Vell: a Hunter (ranger) of the Hunter subclass)
+    worlds.begin(s, world)
+    try:
+        assert "(Fog-stalker)" in s.character.summary_line
+        assert "subclass: life domain = Lamp-keeper" in worlds.gm_text(s)
+    finally:
+        naming.use(None)
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text().replace("Life = ", "Necromancy = "))
+    _, problems = worlds.read(folder)
+    assert any("subclass called" in p for p in problems), problems

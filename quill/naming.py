@@ -19,7 +19,7 @@ _ONLY: dict[str, dict[str, set[str]]] = {}  # "hero" / "partner" -> kind -> the 
 _MODELS: dict[str, tuple[str, str]] = {}  # species -> (a partner's name for it, a note): "dwarf" -> "Security model"
 _WORLD: list[dict | None] = [None]  # the world in use, as given to use()
 _IN_TEXT: list[re.Pattern | None] = [None]  # renamed names of two words or more, as written in the game's text
-KINDS = ("class", "species", "background", "gear", "spell", "monster")
+KINDS = ("class", "species", "background", "gear", "spell", "monster", "subclass")
 
 
 def clean(text: str) -> str:
