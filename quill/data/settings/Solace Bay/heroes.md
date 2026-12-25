@@ -32,7 +32,7 @@ Each class picks one of these at level 3: only the name changes.
 
 ## Backgrounds
 - Acolyte = Caretaker: made (or raised) to look after people.
-- Criminal = Investigator: knows how to get in where they aren't wanted.
+- Criminal = Street kid: grew up getting by on quick hands, and knows how to get in where they aren't wanted.
 - Sage = Engineer: knows how systems work, inside out.
 - Soldier = Ex-military
 
@@ -50,7 +50,8 @@ Each class picks one of these at level 3: only the name changes.
 ## Ready-made heroes
 
 ### Ruth Calder (she/her) / Gideon Brandt (he/him) / Rowan Sato (they/them)
-Rogue or Fighter or Monk or Barbarian, Human, Investigator
+Rogue or Fighter or Monk or Barbarian, Human, Street kid
+Label: Investigator
 Gear: Handgun, 30 Bullets
 A private investigator in a city where crime keeps going down. The office is quiet, the bills aren't, and there
 hasn't been a real lead in months.
@@ -73,6 +74,6 @@ Abilities: STR 15, DEX 13, CON 14, INT 8, WIS 12, CHA 10
 Blunt, loyal and short on words. Loves taking over big machines.
 
 ### Hush
-Rogue, Scout model, Investigator (they/them)
+Rogue, Scout model, Street kid (they/them)
 Abilities: STR 8, DEX 15, CON 13, INT 14, WIS 12, CHA 10
 Quiet, with a dry sense of humour. Notices what everyone else misses.

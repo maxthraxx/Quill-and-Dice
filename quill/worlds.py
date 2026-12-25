@@ -79,6 +79,7 @@ class Hero:
     names: list = field(default_factory=list)  # [name, pronouns] for each pronoun the player can pick (or one)
     classes: list = field(default_factory=list)  # the classes the player can pick for them (or just cls)
     class_abilities: dict = field(default_factory=dict)  # class -> its own scores ("Rogue abilities: ...")
+    label: str = ""  # what the hero list calls them ("Label: Investigator"): "" for their class or background
 
 
 @dataclass
@@ -407,11 +408,14 @@ def _hero(name: str, body: list[str], world: World, problems: list[str], partner
     classes = list(dict.fromkeys([cls, *classes]))
     abilities: dict[str, int] = {}
     own: dict[str, dict[str, int]] = {}  # ("Rogue abilities: ...": one class's own scores)
-    rest, gear = [], []
+    rest, gear, label = [], [], ""
     for line in lines[1:]:
         m = re.match(r"(?:(.+?)\s+)?abilities\s*:\s*(.+)", line, re.IGNORECASE)
         g = re.match(r"gear\s*:\s*(.+)", line, re.IGNORECASE)
-        if m:
+        called = re.match(r"label\s*:\s*(.+)", line, re.IGNORECASE)
+        if called:
+            label = _plain(called.group(1)).strip(" .")[:30]
+        elif m:
             scores = {ab.upper(): int(n) for ab, n in re.findall(r"\b(STR|DEX|CON|INT|WIS|CHA)\b\s*[:=]?\s*(\d+)",
                                                                  m.group(2), re.IGNORECASE)}
             if not m.group(1):
@@ -446,7 +450,7 @@ def _hero(name: str, body: list[str], world: World, problems: list[str], partner
     said = pronouns.group(1).lower() if pronouns else "they/them"
     names = [[n[:40], p] for n, p in named] or [[name[:40], said]]
     return Hero(names[0][0], cls, sp, lineage, background, names[0][1], abilities, backstory, gear, partner,
-                names, classes, own if len(classes) > 1 else {})
+                names, classes, own if len(classes) > 1 else {}, label)
 
 
 GEAR_MOST = 12  # different things on a "Starting gear:" or "Gear:" line
@@ -813,7 +817,8 @@ heading, and the classes with "or", like
 ### Ruth Calder (she/her) / Gideon Brandt (he/him) / Rowan Sato (they/them)
 Rogue or Fighter or Monk, Human, Sage
 The player picks the pronouns (and so the name), then the class. A line like "Rogue abilities: STR 8, DEX 15..."
-gives one class its own scores; without one, a class gets the game's usual scores for it.)
+gives one class its own scores; without one, a class gets the game's usual scores for it. A line like "Label:
+Detective" is what the list of heroes calls them (otherwise their class, or their background for versions).)
 
 (In a world with partners, a "## Partner models" section in heroes.md, with lines like "- Dwarf = Security
 model: tough, resists viruses", makes each partner of that species that model: a partner's sheet shows the

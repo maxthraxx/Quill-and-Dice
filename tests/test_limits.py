@@ -298,3 +298,11 @@ def test_hero_magic_no_turns_a_heros_magic_initiate_into_skilled(tmp_path):
     assert "magic initiate (cleric)" in build_character("D", "human", "fighter", scores, background="acolyte").feats
     _, problems = limited(tmp_path / "b", "Background question: no question mark\n")
     assert any("should be a question" in p for p in problems), problems
+
+
+def test_a_ready_made_hero_can_have_a_label():
+    from pathlib import Path
+    world, problems = worlds.read(Path(worlds.__file__).parent / "data" / "settings" / "Solace Bay")
+    assert problems == []
+    hero = world.heroes[0]
+    assert hero.label == "Investigator" and hero.background == "criminal"

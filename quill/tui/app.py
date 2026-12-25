@@ -1217,7 +1217,7 @@ class DungeonApp(App):
                 about = (f"{who}" + ("" if len(classes) > 1 else f", {titled(h.background)}")  # (versions: it's
                          + f". {h.backstory.split('. ')[0].rstrip('.')}.")  # their label already)
                 name = " / ".join(n.split()[0] for n, _ in h.names) if len(h.names) > 1 else h.name
-                out.append((classes[0] if len(classes) == 1 else titled(h.background), name, about,
+                out.append((h.label or (classes[0] if len(classes) == 1 else titled(h.background)), name, about,
                             lambda n, h=h, **pick: worlds.make_hero(h, n, **pick)))
             return out
         out = []
