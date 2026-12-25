@@ -823,7 +823,23 @@ def test_a_feat_instead_of_an_asi(monkeypatch):
     assert ch.hp_max == hp_max + 6 + 2 + 2 * 4  # level 4's HP, plus 2 for every level with Tough
     assert "feat: Tough" in " ".join(e.text for e in events)
     assert "war caster" in actions.eligible_feats(premade("wizard")) and "tough" not in actions.eligible_feats(ch)
-    assert set(actions.eligible_feats(premade("wizard"))) <= set(O.ASI_FEATS)
+    assert set(actions.eligible_feats(premade("wizard"))) <= {*O.ASI_FEATS, "skilled"}
+
+
+def test_skilled_can_be_taken_again_for_three_more_skills(monkeypatch):
+    answers = iter(["Take a feat instead", "Skilled", "Stealth", "Arcana", "Nature"])
+
+    def pick(title, body, options):
+        want = next(answers, None)
+        return next((i for i, o in enumerate(options) if want and o.startswith(want)), 0)
+    monkeypatch.setattr(actions, "ask_choice", pick)
+    _, ch, _ = _to_level_4()
+    assert ch.feats.count("skilled") == 1 + ("skilled" in premade().feats)
+    assert {"stealth", "arcana", "nature"} <= set(ch.skill_profs)
+    assert "skilled" in actions.eligible_feats(ch)  # (and again)
+    before = list(ch.skill_profs)
+    ch.sanitize()  # (as a save loads it: the extra skills stay)
+    assert ch.skill_profs == before and ch.feats.count("skilled") == 1 + ("skilled" in premade().feats)
 
 
 def test_resilient_raises_an_ability_and_adds_its_save(monkeypatch):

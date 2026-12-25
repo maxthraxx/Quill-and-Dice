@@ -252,3 +252,15 @@ def test_a_hacked_turret_can_be_wrecked(tmp_path):
     turret = next(c for c in s.encounter.combatants if c.name == "Hacked turret")
     events = combat.damage_ally(s, Dice(), turret, 999, "bludgeoning")
     assert turret.status == "dead" and any("is wrecked" in e.text for e in events)
+
+
+def test_a_new_hero_with_skilled_can_pick_the_hacking_kit():
+    from quill.character import build_character
+    scores = {"STR": 10, "DEX": 14, "CON": 12, "INT": 15, "WIS": 13, "CHA": 8}
+    ch = build_character("Jo Okafor", "human", "fighter", scores, skilled=[hacking.KIT, "stealth", "arcana"])
+    assert ch.tools == [hacking.KIT] and {"stealth", "arcana"} <= set(ch.skill_profs)
+    before = list(ch.skill_profs)
+    ch.sanitize()  # (a save keeps it: Skilled's three picks, one of them the kit)
+    assert ch.tools == [hacking.KIT] and ch.skill_profs == before
+    twice = build_character("Jo Okafor", "human", "fighter", scores, skilled=["stealth", "arcana", "nature"])
+    assert twice.tools == []

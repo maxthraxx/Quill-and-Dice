@@ -922,9 +922,9 @@ class Character:
         if "skilled" in self.feats:
             data = C.CLASSES[self.cls]
             usual = len(data["skills"]) + 2 + (1 if self.species_data.get("extra_skill") else 0)
-            short = usual + 3 - len(self.skill_profs) - len(self.tools)
+            short = usual + 3 * self.feats.count("skilled") - len(self.skill_profs) - len(self.tools)
             if short > 0:
-                self.skill_profs += skilled_picks(self.cls, self.skill_profs)[:min(3, short)]
+                self.skill_profs += skilled_picks(self.cls, self.skill_profs)[:short]
         for f in self.feats:
             if f.startswith("magic initiate"):
                 grant = O.MAGIC_INITIATE[f.split("(")[1].rstrip(")")]
@@ -1007,10 +1007,10 @@ class Character:
         self.used = {k: max(0, int(v)) for k, v in self.used.items()}
         self.feats = self._allowed_feats()
         # skills: the class's picks, two from the background and one from the species (three more for Skilled)
-        most = len(data["skills"]) + 2 + 1 + (3 if "skilled" in self.feats else 0) + (
+        most = len(data["skills"]) + 2 + 1 + 3 * self.feats.count("skilled") + (
             3 if data.get("lore_skills") and self.level >= 3 else 0)  # (College of Lore's Bonus Proficiencies)
         from .hacking import TOOLS, slots, upgrade_of
-        self.tools = [x for x in dict.fromkeys(self.tools) if x in TOOLS][:3 if "skilled" in self.feats else 0]
+        self.tools = [x for x in dict.fromkeys(self.tools) if x in TOOLS][:3 * self.feats.count("skilled")]
         most -= len(self.tools)  # (Skilled's picks: skills or tools)
         self.skill_profs = [sk for sk in dict.fromkeys(self.skill_profs) if sk in rules.SKILLS][:most]
         self.fired = {g: max(0, min(int(n), E.WEAPONS[g]["reload"])) for g, n in self.fired.items()
@@ -1062,8 +1062,8 @@ class Character:
         styles = 1 if data.get("fighting_style") and self.level >= data.get("fighting_style_level", 1) else 0
         asis = sum(lvl <= self.level for lvl in C.asi_levels(self.cls))
         out = []
-        for f in dict.fromkeys(self.feats):
-            kind = O.FEATS.get(f, {}).get("category")
+        for f in [f for i, f in enumerate(self.feats) if f == "skilled" or f not in self.feats[:i]]:
+            kind = O.FEATS.get(f, {}).get("category")  # (each feat once, but Skilled can be taken again)
             if f in origin:
                 origin.discard(f)
             elif kind == "fighting style" and styles:
@@ -1177,9 +1177,13 @@ def build_character(name: str, species: str, cls: str, abilities: dict[str, int]
         skill_list.append(species_skill)
     if lore:
         skill_list += [s for s in lore if s not in skill_list][:3]
+    from .hacking import KIT
+    tools = [KIT] if KIT in (skilled or []) else []  # (Skilled's pick in a world with hacking)
     if "skilled" in (bg["feat"], sp.get("origin_feat")):  # Skilled: three more of your choice
-        picks = [s for s in dict.fromkeys(skilled or []) if s in rules.SKILLS and s not in skill_list][:3]
-        skill_list += picks + skilled_picks(cls, skill_list + picks)[:3 - len(picks)]
+        picks = [s for s in dict.fromkeys(skilled or []) if s in rules.SKILLS and s not in skill_list][:3 - len(tools)]
+        skill_list += picks + skilled_picks(cls, skill_list + picks)[:3 - len(picks) - len(tools)]
+    else:
+        tools = []
 
     weapons = list(data["weapons"])
     feats = [bg["feat"]]
@@ -1211,7 +1215,7 @@ def build_character(name: str, species: str, cls: str, abilities: dict[str, int]
         metamagic=list(C.METAMAGIC)[:C._by_level(C.METAMAGIC_COUNT, level, 0)] if cls == "sorcerer" else [],
         invocations=[i for i, (need, _) in C.INVOCATIONS.items() if need <= level][
             :C._by_level(C.INVOCATION_COUNT, level, 0)] if cls == "warlock" else [],
-        heroic_inspiration=bool(sp.get("heroic_inspiration")),
+        heroic_inspiration=bool(sp.get("heroic_inspiration")), tools=tools,
     )
     ch.expertise = ch.expertise[:ch._expertise_count()]  # (a bard's comes at level 2)
     if kit["armor"]:

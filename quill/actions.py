@@ -1655,7 +1655,7 @@ def level_up(state: GameState) -> list[Event]:
                 ch.hp += 2 * (ch.level - 1)
             if feat == "resilient":
                 ch.save_profs += [ab for ab in raised if ab not in ch.save_profs]
-            if feat == "skilled":  # (only offered here in a world with hacking: the hacking kit is a pick)
+            if feat == "skilled":  # (three skills, or the hacking kit in a world with hacking)
                 notes += _skilled_picks(state)
         for ab, n in raised.items():
             before = ch.abilities[ab]
@@ -1760,7 +1760,8 @@ def _skilled_picks(state: GameState) -> list[str]:
             s for s in rules.SKILLS if s not in ch.trained_skills]
         if not options:
             break
-        i = choose(f"⬆ Skilled: pick {3 - n} more", "Each pick trains you in a skill, or with the hacking kit.",
+        kit = f", or with the {titled(hacking.KIT)} (for hacking)" if hacking.KIT in options else ""
+        i = choose(f"⬆ Skilled: pick {3 - n} more", f"Each pick trains you in a skill{kit}.",
                    [titled(o) for o in options], default=0)
         pick = options[i if 0 <= i < len(options) else 0]
         (ch.tools if pick == hacking.KIT else ch.skill_profs).append(pick)
@@ -1769,9 +1770,9 @@ def _skilled_picks(state: GameState) -> list[str]:
 
 
 def eligible_feats(ch) -> list[str]:
-    """Feats this hero could take instead of an Ability Score Improvement (and Skilled, in a world with hacking:
-    it's how a hero learns the hacking kit)."""
-    out = [] if "skilled" in ch.feats or not (naming.current() or {}).get("hacking") else ["skilled"]
+    """Feats this hero could take instead of an Ability Score Improvement. Skilled can be taken again (while
+    there's a skill left to learn); in a world with hacking it's how a hero learns the hacking kit."""
+    out = ["skilled"] if any(s not in ch.trained_skills for s in rules.SKILLS) else []
     for f in O.ASI_FEATS:
         need = O.FEATS[f].get("needs")
         if f in ch.feats or (need == "spellcasting" and not ch.spell_ability) or \
@@ -1789,9 +1790,12 @@ def _asi_or_feat(ch, main: str) -> tuple[str | None, dict[str, int]]:
                                "take a feat (a special talent) instead.",
                                ["Take a feat instead", "Raise ability scores (recommended)"], default=1) != 0:
             return None, _choose_asi(ch, main)
-        body = "Each feat is a lasting talent, and you can take each one once.\n" + "\n".join(
+        body = "Each feat is a lasting talent, and you can take each one once (Skilled, again and again).\n"
+        body += "\n".join(
             f"• {titled(f)}: {O.FEATS[f]['desc']}" for f in feats)
-        i = choose("⬆ Pick a feat", body, [f"{titled(f)}: {O.FEAT_BRIEF.get(f, '')}" for f in feats] + ["◀ Back"],
+        kit = " (or the hacking kit)" if (naming.current() or {}).get("hacking") else ""
+        i = choose("⬆ Pick a feat", body, [f"{titled(f)}: {O.FEAT_BRIEF.get(f, '')}{kit if f == 'skilled' else ''}"
+                                          for f in feats] + ["◀ Back"],
                    default=len(feats))
         if i >= len(feats):
             continue

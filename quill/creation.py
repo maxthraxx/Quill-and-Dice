@@ -283,11 +283,16 @@ def _skills(c: dict, ask: Ask, _name: AskName) -> bool:
         have.append(species_skill)
     skilled: list[str] = []
     if "skilled" in (O.BACKGROUNDS[c["background"]]["feat"], sp.get("origin_feat")):
+        from .hacking import KIT
+        world = naming.current() or {}
+        kit = world.get("hacking") and not {c["cls"], c["background"]} & set(world.get("hackers") or [])
         for n in range(3):
-            pool = [s for s in rules.SKILLS if s not in have]
-            i = _pick(ask, f"🧰 Skilled (feat), skill {n + 1} of 3",
-                      "Your Skilled feat gives you three more skills of your choice."
-                      + (f" Picked so far: {', '.join(skilled)}." if skilled else ""), [titled(s) for s in pool])
+            pool = ([KIT] if kit and KIT not in skilled else []) + [s for s in rules.SKILLS if s not in have]
+            i = _pick(ask, f"🧰 Skilled (feat), pick {n + 1} of 3",
+                      "Your Skilled feat gives you three more skills of your choice"
+                      + (f", or training with the {titled(KIT)} (for hacking)." if KIT in pool else ".")
+                      + (f" Picked so far: {', '.join(titled(s) for s in skilled)}." if skilled else ""),
+                      [titled(s) for s in pool])
             if i is None:
                 return False
             skilled.append(pool[i])
