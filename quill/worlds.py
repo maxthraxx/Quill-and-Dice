@@ -737,7 +737,8 @@ def gm_text(state: GameState) -> str:
     if w.get("guns"):
         lines += ["", ("Modern guns are in this world: the handgun, revolver, rifle, shotgun and automatic rifle (and "
                        "the old pistol and musket). Each modern gun holds a few shots, then the player reloads with a "
-                       "Bonus Action (the app counts the shots).")]
+                       "Bonus Action (the app counts the shots). An enemy you make up can carry one too (custom "
+                       "gun): its shots are counted the same way.")]
     from .hacking import gm_text as hacking_text
     from .upgrades import gm_text as upgrades_text
     for more in (hacking_text(state), upgrades_text(state)):

@@ -31,6 +31,10 @@ CUSTOM_STATS = {"type": "object", "description": "Stats for a creature not in th
     "attack_name": {"type": "string"}, "attack_bonus": {"type": "integer"},
     "damage": {"type": "string"}, "damage_type": {"type": "string"},
     "ranged": {"type": "boolean"}, "multiattack": {"type": "integer"},
+    "gun": {"type": "string", "enum": ["handgun", "revolver", "rifle", "shotgun", "automatic rifle"],
+            "description": "Only in a world with modern guns: it shoots this gun (its attack, ranged; damage the "
+                           "gun's unless you give one). The app counts its shots, and it reloads with a bonus "
+                           "action, like the heroes."},
     "cr": {"type": "string"}, "speed": {"type": "integer", "description": "Feet; default 30."},
     "size": {"type": "string", "enum": ["tiny", "small", "medium", "large", "huge", "gargantuan"]}}}
 

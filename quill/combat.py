@@ -108,6 +108,7 @@ def make_monster(kind: str, name: str, cid: str, custom: dict | None = None, bas
     if base:  # (a summoned creature's stat block, made for this casting)
         pass
     elif custom:
+        given = custom.get("damage")  # (a gun's own damage, unless the GM gave one)
         custom = {**custom, "damage": _dice_or(custom.get("damage", "1d6+1"), "1d6+1")}  # (an old save's bad dice)
         hp = max(1, int(custom.get("hp", 10)))
         reaches = bool(custom.get("ranged")) or int(custom.get("speed", 30)) > 0
@@ -124,6 +125,14 @@ def make_monster(kind: str, name: str, cid: str, custom: dict | None = None, bas
             "traits": [t for t in custom.get("traits", []) if t in ("pack tactics",)],
             "size": str(custom.get("size", "medium")).lower(), "speed": max(0, int(custom.get("speed", 30))),
         }
+        gun = naming.clean(str(custom.get("gun") or ""))
+        if E.WEAPONS.get(gun, {}).get("reload"):  # (a modern gun: its shots counted, reloaded with a bonus action)
+            w = E.WEAPONS[gun]
+            dex = rules.modifier(int(custom.get("dex", 10)))
+            base["attacks"] = [{**base["attacks"][0], "name": custom.get("attack_name") or titled(gun),
+                                "damage": custom["damage"] if given else f"{w['damage']}{dex:+d}",
+                                "type": custom.get("damage_type", "piercing"),
+                                "ranged": True, "gun": gun, "reload": w["reload"]}]
     else:
         base = M.MONSTERS[kind]
     mods = {ab: rules.modifier(base["abilities"].get(ab, 10)) for ab in rules.ABILITIES}
@@ -186,6 +195,12 @@ def start_combat(state: GameState, dice: Dice, enemies: list[dict], surprise: st
                 parse_dice(str(custom["damage"]))
             except DiceError as e:
                 return [error(f"Bad damage dice for {spec.get('kind', 'the creature')}: {e}")]
+        gun = naming.clean(str(custom.get("gun") or "")) if custom else ""
+        if gun and not E.WEAPONS.get(gun, {}).get("reload"):
+            return [error(f"'{custom['gun']}' isn't a gun the game knows: handgun, revolver, rifle, shotgun or "
+                          "automatic rifle.")]
+        if gun and naming.gone("gear", gun):
+            return [error(f"There are no {gun}s in this world (no \"Guns: yes\"): give it another weapon.")]
         count = max(1, min(int(spec.get("count", 1)), 12))
         rng = spec.get("range", "close")
         if rng not in ("close", "far"):
@@ -1134,6 +1149,11 @@ def monster_turn(state: GameState, dice: Dice, m: Combatant) -> list[Event]:
             break
         if victim is not None and "attached" in m.flags and atk.get("on_hit", {}).get("attach"):
             continue  # (a cloaker wrapped round the hero can't Attach to anyone else)
+        if atk.get("reload"):  # (a gun: a shot fewer, reloaded with its bonus action when it's empty)
+            fires, said = _gun_shot(state, m, atk)
+            events += said
+            if not fires:
+                break
         if victim is not None:
             events += _monster_attack_ally(state, dice, m, atk, adv, victim)
             if not m.active:
@@ -3358,6 +3378,22 @@ def _harmless(state: GameState, m: Combatant) -> list[Event]:
     if "shrieked" in m.used:
         return [Event("combat", f"[dim]{m.name} keeps shrieking.[/dim]", f"{m.name} keeps shrieking")]
     return [Event("combat", f"[dim]{m.name} does nothing.[/dim]", f"{m.name} has no attack: it does nothing")]
+
+
+def _gun_shot(state: GameState, m: Combatant, atk: dict) -> tuple[bool, list[Event]]:
+    """An enemy's gun, as the heroes' work: it holds Reload N shots, and once they're spent it reloads with its
+    bonus action (once a turn), then shoots on. Whether it fires, and what's said."""
+    fired, holds = int(atk.get("fired", 0)), int(atk["reload"])
+    if fired < holds:
+        atk["fired"] = fired + 1
+        return True, []
+    gun = titled(atk.get("gun") or atk["name"])
+    if atk.get("reloaded") != state.encounter.round:
+        atk["fired"], atk["reloaded"] = 1, state.encounter.round
+        return True, [Event("combat", f"🔄 [dim]{m.name} reloads its {gun} (a bonus action).[/dim]",
+                            f"{m.name} reloads its {gun} ({holds} shots)")]
+    return False, [Event("combat", f"[dim]{m.name}'s {gun} is empty: it reloaded already this turn.[/dim]",
+                         f"{m.name}'s {gun} is empty (it reloaded already this turn)")]
 
 
 def _about_partner(state: GameState, events: list[Event]) -> list[Event]:

@@ -133,3 +133,38 @@ def test_a_loading_weapon_fires_once_per_action_even_with_extra_attack():
     s.encounter.extra_actions = 1  # (Action Surge: a new action, a new shot)
     gob.range = "far"
     assert not any(e.kind == "error" for e in combat.player_attack(s, d, gob.name, "light crossbow"))
+
+
+def test_an_enemy_with_a_gun_reloads_with_its_bonus_action_and_shoots_on(tmp_path):
+    import shutil
+
+    from quill import naming, worlds
+    from tests.test_worlds import MARCHES
+    s = armed("longbow")
+    out = combat.start_combat(s, Dice(), [{"kind": "gunman", "custom": {"hp": 20, "gun": "shotgun"}}])
+    assert out[0].kind == "error" and "Guns: yes" in out[0].text  # (plain fantasy: no shotguns)
+    folder = tmp_path / "Gunmetal Marches"
+    shutil.copytree(MARCHES, folder)
+    (folder / "world.md").write_text((folder / "world.md").read_text().replace("\n", "\nGuns: yes\n", 1))
+    worlds.begin(s, worlds.read(folder)[0])
+    assert naming.current()["guns"]
+    d = Dice(Scripted([20, 1] + [1] * 200))  # (the hero first; then every shot misses)
+    stats = {"hp": 20, "dex": 14, "attack_bonus": 4, "gun": "shotgun", "multiattack": 3}
+    combat.start_combat(s, d, [{"kind": "gunman", "range": "far", "custom": stats}])
+    gunman = s.encounter.enemies()[0]
+    atk = gunman.attacks[0]
+    assert (atk["name"], atk["damage"], atk["ranged"], atk["reload"]) == ("Shotgun", "2d6+2", True, 2)
+    texts = []
+    for _ in range(2):
+        s.encounter.action_used = True
+        texts += [e.text for e in commands.handle(s, d, "/end").events]
+    shots = sum("Gunman[/] · Shotgun" in t for t in texts)
+    assert shots == 6 and sum("reloads its Shotgun" in t for t in texts) == 2  # (2, reload, 1; then 1, reload, 2)
+    gunman.multiattack = 5  # (more shots than two loads)
+    s.encounter.action_used = True
+    texts = [e.text for e in commands.handle(s, d, "/end").events]
+    assert sum("Gunman[/] · Shotgun" in t for t in texts) == 2  # (reload, 2 shots: one reload a turn)
+    assert any("is empty: it reloaded already this turn" in t for t in texts)
+    s.save()
+    back = GameState.load(s.save_path())
+    assert back.encounter.enemies()[0].attacks[0]["fired"] == atk["fired"]
