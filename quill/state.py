@@ -34,22 +34,51 @@ def _data_dir() -> Path:
 GIVEN = ".examples-given"  # (in a settings or stories folder: the examples it has had, one name a line)
 
 
-def new_examples(folder: Path, names: list[str], new: bool, before: tuple[str, ...]) -> list[str]:
-    """The examples a player's folder should get now: all of them the first time; then only ones an update has
-    added since (each once: one the player deletes stays deleted). before: the examples there were before the
-    game kept count, which a folder made then has had."""
+def _fingerprint(path: Path) -> str:
+    """What's in a file, or a folder's files (a setting), as a short hash: the same text, the same hash."""
+    import hashlib
+    h = hashlib.sha256()
+    files = sorted(p for p in path.rglob("*") if p.is_file() and "__pycache__" not in p.parts) if path.is_dir() \
+        else [path] if path.is_file() else []
+    for f in files:
+        h.update(f.relative_to(path).as_posix().encode() if path.is_dir() else b"")
+        h.update(f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def copy_examples(folder: Path, examples: list[Path], new: bool, before: tuple[str, ...], copy) -> None:
+    """Put the game's examples in a player's folder: all of them the first time; then any an update adds (each
+    once: one the player deletes stays deleted), and a new version of one the player hasn't changed (their own
+    edits are never overwritten). before: the examples there were before the game kept count, which a folder made
+    then has had. copy(example, where): copies one in."""
     record = folder / GIVEN
+    given: dict[str, str] = {}  # example -> the fingerprint of the version copied in ("": not known)
     try:
-        given = set(record.read_text(encoding="utf-8").splitlines()) if record.exists() else (
-            set() if new else set(before))
+        if record.exists():
+            for line in record.read_text(encoding="utf-8").splitlines():
+                name, _, mark = line.partition("\t")
+                if name:
+                    given[name] = mark
+        elif not new:
+            given = dict.fromkeys(before, "")
+        for example in examples:
+            mine, theirs = folder / example.name, _fingerprint(example)
+            if example.name not in given:
+                if not mine.exists():
+                    copy(example, mine)
+                given[example.name] = _fingerprint(mine)
+                continue
+            if not mine.exists():
+                continue  # (deleted: it stays deleted)
+            now = _fingerprint(mine)
+            if now == theirs:
+                given[example.name] = now  # (the same as the game's: up to date)
+            elif given[example.name] and now == given[example.name]:  # (unchanged since copied: the new version)
+                copy(example, mine)
+                given[example.name] = _fingerprint(mine)
+        record.write_text("".join(f"{n}\t{m}\n" for n, m in sorted(given.items())), encoding="utf-8")
     except OSError:
-        return []
-    fresh = [n for n in names if n not in given]
-    try:
-        record.write_text("".join(f"{n}\n" for n in sorted(given | set(names))), encoding="utf-8")
-    except OSError:
-        return []
-    return fresh
+        pass
 
 
 # Where games are saved: the saves folder in the player's data folder, wherever the game is started from or

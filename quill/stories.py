@@ -25,7 +25,7 @@ from .data import items as I
 from .data import monsters as M
 from .dice import Dice
 from .events import Event, error, escape, info, untagged
-from .state import GameState, Quest, _data_dir, new_examples
+from .state import GameState, Quest, _data_dir, copy_examples
 
 EXAMPLES = Path(__file__).resolve().parent / "data" / "stories"  # copied into a new stories folder, to look at
 FOLDER = _data_dir() / "stories"  # the player's own (tests point it elsewhere)
@@ -320,15 +320,14 @@ def found() -> list[Found]:
 
 def make_folder() -> Path:
     """The player's stories folder, with the how-to inside. Made the first time with a copy of each example story
-    too, and later any example an update adds (each once: one the player deletes stays deleted)."""
+    too, and later any example an update adds or changes (one the player deletes stays deleted, and one they've
+    edited is never overwritten: state.copy_examples)."""
     try:
         new = not FOLDER.exists()
         FOLDER.mkdir(parents=True, exist_ok=True)
         examples = sorted(EXAMPLES.glob("*.md"))
-        fresh = new_examples(FOLDER, [p.name for p in examples], new, ("the-drowned-bell.md",))
-        for example in examples:
-            if example.name in fresh and not (FOLDER / example.name).exists():
-                (FOLDER / example.name).write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+        copy_examples(FOLDER, examples, new, ("the-drowned-bell.md",),
+                      lambda example, mine: mine.write_text(example.read_text(encoding="utf-8"), encoding="utf-8"))
         how = FOLDER / HOW_TO
         if not how.exists():
             how.write_text(HOW_TO_TEXT, encoding="utf-8")

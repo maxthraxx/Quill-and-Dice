@@ -51,3 +51,33 @@ def test_solace_bay_and_its_story_load_cleanly():
     assert story.setting == "Solace Bay" and stories.fits(story, world) and not story.keep_going
     answers = [len(a) for _, a in story.mysteries]
     assert answers == [5]
+
+
+def test_an_updated_example_replaces_an_untouched_copy_but_never_an_edited_one(monkeypatch, tmp_path):
+    examples = tmp_path / "examples"
+    (examples / "Solace").mkdir(parents=True)
+    (examples / "Solace" / "world.md").write_text("# Solace\nOld.\n")
+    (examples / "Grim").mkdir()
+    (examples / "Grim" / "world.md").write_text("# Grim\nOld.\n")
+    monkeypatch.setattr(worlds, "EXAMPLES", examples)
+    worlds.make_folder()
+    (worlds.FOLDER / "Grim" / "world.md").write_text("# Grim\nMy own version.\n")  # (the player edits one)
+    (examples / "Solace" / "world.md").write_text("# Solace\nNew.\n")  # (an update changes both)
+    (examples / "Grim" / "world.md").write_text("# Grim\nNew.\n")
+    worlds.make_folder()
+    assert (worlds.FOLDER / "Solace" / "world.md").read_text() == "# Solace\nNew.\n"
+    assert (worlds.FOLDER / "Grim" / "world.md").read_text() == "# Grim\nMy own version.\n"
+    (examples / "Solace" / "world.md").write_text("# Solace\nNewer.\n")  # (and again, next update)
+    worlds.make_folder()
+    assert (worlds.FOLDER / "Solace" / "world.md").read_text() == "# Solace\nNewer.\n"
+
+
+def test_an_updated_example_story_replaces_an_untouched_copy(monkeypatch, tmp_path):
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    (examples / "case.md").write_text("# Case\nOld.\n")
+    monkeypatch.setattr(stories, "EXAMPLES", examples)
+    stories.make_folder()
+    (examples / "case.md").write_text("# Case\nNew.\n")
+    stories.make_folder()
+    assert (stories.FOLDER / "case.md").read_text() == "# Case\nNew.\n"
