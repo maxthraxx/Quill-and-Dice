@@ -478,6 +478,15 @@ def damage_player(state: GameState, dice: Dice, amount: int | list[tuple[int, st
             ch.hp = 0
             if state.acting == "partner":  # (a partner is never gone for good: knocked out, no death saves)
                 events += knock_out_partner(state)
+            elif state.encounter and state.encounter.duel:  # (nobody dies in a duel: just out of it)
+                ch.death.reset()
+                ch.death.stable = True
+                for c in ("unconscious", "prone"):
+                    if c not in ch.conditions:
+                        ch.conditions.append(c)
+                events.append(Event("combat", "[b #e0af68]💫 You drop to 0 HP: you're out of the duel.[/] [dim](Nobody "
+                                              "dies in one: you'll come round.)[/dim]",
+                                    "PC drops to 0 HP in a duel: out of it, stable, no death saves"))
             elif overflow >= ch.hp_max:
                 ch.death.dead = True
                 events.append(Event("combat", "[b #f7768e]💀 The blow is overwhelming. You are killed outright.[/]",
@@ -530,8 +539,8 @@ def damage_player(state: GameState, dice: Dice, amount: int | list[tuple[int, st
                                "   The pain snaps you out of it.", "PC snaps out of " + ", ".join(woken) + " (damage)"))
             for c in woken:
                 events += set_condition(state, c, False)
-    elif state.acting == "partner":  # (knocked out already: hitting them again does nothing more)
-        pass
+    elif state.acting == "partner" or (state.encounter and state.encounter.duel):  # (knocked out already:
+        pass  # hitting them again does nothing more)
     else:
         ch.death.stable = False
         ch.death.failures += 2 if crit else 1

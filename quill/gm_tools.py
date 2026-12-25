@@ -17,6 +17,7 @@ from . import (
     actions,
     backup,
     combat,
+    duel,
     hacking,
     journal,
     naming,
@@ -133,6 +134,14 @@ TOOLS: list[dict] = [
                                        "up, out of reach (from the story: the partner in the handheld while the "
                                        "hero's jumped in the real world; the hero outside while the partner fights "
                                        "in a network). Leave out when both are in it."},
+            "duel": {"type": "object", "description": "Only for a duel (a contest for money or pride, not a real "
+                                                      "fight): nobody dies, and the app pays any bet agreed first.",
+                     "properties": {
+                         "rival": {"type": "string", "description": "Who the pair is dueling (on the People list)."},
+                         "bet_gp": {"type": "integer", "minimum": 0, "description": "Money each side puts up."},
+                         "rival_item": {"type": "string", "description": "An upgrade file the rival puts up."},
+                         "player_item": {"type": "string", "description": "One of the pair's things they put up."},
+                     }},
             "no_cameras": {"type": "boolean", "description": "Only in a setting with hacking and a partner: true if "
                                                              "there are no cameras the one backing up can see the "
                                                              "fight through (then they can't shield or help, only "
@@ -866,6 +875,9 @@ def _start_combat(state, dice, a):
     budget, who = state.fight_budget()  # before the fight: companions who join are counted
     enemies, people = _people_in_fight(state, a["enemies"])
     fresh = not state.encounter
+    bout, why = duel.make(state, a["duel"]) if fresh and "duel" in a else ({}, "")
+    if why:
+        return [error(why)]
     backing = backup.begin(state, str(a.get("backing") or "")) if fresh else []
     events = combat.start_combat(state, dice, enemies, a.get("surprise", "none"), bool(a.get("underwater")))
     if fresh and (not state.encounter or any(e.kind == "error" for e in events)):
@@ -874,6 +886,9 @@ def _start_combat(state, dice, a):
     events = backing + events
     if fresh and backing and state.encounter:
         state.encounter.backed = str(a["backing"])
+    if fresh and bout and state.encounter and not any(e.kind == "error" for e in events):
+        state.encounter.duel = bout
+        events = duel.begin(bout) + events
     if fresh and state.encounter and a.get("no_cameras") and hacking.on(state) and state.the_partner:
         state.encounter.cameras = False
         events.append(info("📷 [dim]No cameras here: whoever's backing up can't see the fight (healing and hacks "

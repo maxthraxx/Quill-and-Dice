@@ -12,7 +12,7 @@ import re
 
 from rich.markup import escape as escape_markup
 
-from . import actions, backup, hacking, naming, rules
+from . import actions, backup, duel, hacking, naming, rules
 from . import weapons as W
 from . import wondrous as WI
 from .actions import d20_test, gm_notes, with_notes
@@ -399,7 +399,7 @@ def end_combat(state: GameState, outcome: str = "victory", award_xp: bool = True
                 downed.append(comp.name)
             if comp.order == "focus":  # (the enemy they went for belonged to this fight)
                 comp.order = comp.target = ""
-    lost = outcome in ("player_down", "player_fled")  # no time to pick anything up
+    lost = outcome in ("player_down", "player_fled", "duel_lost")  # no time to pick anything up
     if enc.thrown and not lost:
         for name in enc.thrown:
             ch.add_item(name)
@@ -409,7 +409,7 @@ def end_combat(state: GameState, outcome: str = "victory", award_xp: bool = True
     state.advance(max(1, -(-enc.round // 10)))  # a round is 6 seconds
     ended = actions.expire_conditions(state, end_of_combat=True) + actions.stand_up(state)
     label = {"victory": "Victory!", "enemies_fled": "The enemies flee!", "enemies_surrendered": "The enemies surrender!",
-             "player_fled": "You escape!", "player_down": "You have fallen…",
+             "player_fled": "You escape!", "player_down": "You have fallen…", "duel_lost": "The duel is over.",
              "walled": "The rest are sealed behind your wall: you can get away!"}.get(outcome, "Combat ends.")
     events = [Event("combat", f"[b #9ece6a]🏆 {label}[/]" if outcome != "player_down" else f"[b #f7768e]{label}[/]",
                     f"Combat over: {outcome}")]
@@ -431,7 +431,7 @@ def end_combat(state: GameState, outcome: str = "victory", award_xp: bool = True
     if ending and not fought and any(e.status in ("surrendered", "fled") for e in enc.enemies()):
         events.append(info("", "No fight XP: the enemies gave up before any blow or round was fought. Award XP "
                                "with award_xp if the player earned it (a clever bluff, a real threat)."))
-    if award_xp and xp and outcome not in ("player_fled", "player_down"):
+    if award_xp and xp and outcome not in ("player_fled", "player_down", "duel_lost"):
         cap = 2 * state.fight_budget()[0][2]  # a fight is worth at most twice the High budget
         if xp > cap:
             events.append(info(f"[dim](This fight's XP is capped at {cap}, twice a High fight for you.)[/dim]",
@@ -441,6 +441,7 @@ def end_combat(state: GameState, outcome: str = "victory", award_xp: bool = True
     q = state.quest_for(enc.quest)
     if q and enc.enemies():
         q.add_note(state.day, fight_story(state, enc, outcome))
+    events += duel.finish(state, enc.duel, outcome)
     return aftermath + events + ended + actions.wake_partner(state)  # (knocked out: back with 1 HP)
 
 
@@ -602,6 +603,8 @@ def _run_until_player(state: GameState, dice: Dice) -> list[Event]:
             if state.acting == "partner":  # (the fight is over: back to the hero)
                 state.act_as("hero")
             return events
+        if duel.lost(state):  # (the one(s) in the duel are down: it's over)
+            return events + end_combat(state, "duel_lost", award_xp=False)
         _authority(enc)
         c = enc.current()
         state.follow_turn()
@@ -5558,8 +5561,11 @@ def damage_monster(state: GameState, dice: Dice, m: Combatant, parts: dict[str, 
         ch = state.character
         enc = state.encounter
         spared = melee and enc and enc.spare and not m.ally  # 2024: a melee blow can knock out instead of kill
-        m.status = "knocked out" if spared else "dead"
-        events.append(Event("combat", f"[b #9ece6a]💤 {m.name} drops, out cold (alive)![/]", f"{m.name} is knocked out, "
+        dueled = bool(enc and enc.duel and not m.ally)  # (nobody dies in a duel)
+        m.status = "knocked out" if spared or dueled else "dead"
+        events.append(Event("combat", f"[b #9ece6a]💫 {m.name} {'crashes' if hacking.PROGRAM in m.traits else 'drops'}: "
+                                      "out of the duel![/]", f"{m.name} is out of the duel (not killed)") if dueled else
+                      Event("combat", f"[b #9ece6a]💤 {m.name} drops, out cold (alive)![/]", f"{m.name} is knocked out, "
                                       "not killed") if spared else
                       Event("combat", f"[b #9ece6a]☠ {m.name} falls![/]", f"{m.name} is defeated"))
         if "misty escape" in m.traits and not spared:  # (a vampire: not destroyed, it flees as mist)

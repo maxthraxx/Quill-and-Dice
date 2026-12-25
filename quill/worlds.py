@@ -905,9 +905,11 @@ def gm_text(state: GameState) -> str:
                        "Bonus Action (the app counts the shots). An enemy you make up can carry one too (custom "
                        "gun): its shots are counted the same way.")]
     from .backup import gm_text as backup_text
+    from .duel import gm_text as duel_text
     from .hacking import gm_text as hacking_text
     from .upgrades import gm_text as upgrades_text
-    for more in (hacking_text(state), upgrades_text(state), backup_text(state)):
+    for more in (hacking_text(state), upgrades_text(state), backup_text(state),
+                 duel_text(state) if state.the_partner else ""):
         if more:
             lines += ["", more]
     return untagged("\n".join(lines).strip())
