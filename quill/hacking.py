@@ -9,8 +9,7 @@ system's security once, and the game remembers it, so the same camera is always 
 In a fight a hack roll costs the turn's action, and a system broken into can change the fight, from a short list
 the game knows: the lights go out, a door shuts, a turret or drone fights for you, an enemy's weapon jams.
 
-Partners are code, so they can be upgraded: an upgrade file (a Hacking Module, a Skill Module) is installed for
-good, into a few slots that grow with their level."""
+A partner can learn it from a Hacking Module (see upgrades.py)."""
 
 from __future__ import annotations
 
@@ -40,10 +39,6 @@ EFFECTS = {"lights out": "the lights go out: enemies that can't see in the dark 
            "take over": "a turret or drone in the room fights for you for 3 rounds",
            "jam": "one enemy's gun or program jams: no ranged or program attacks on its next turn"}
 TURRET_TURNS = 3
-MODULE = "hacking module"
-SKILL_MODULE = "skill module"
-UPGRADES = {MODULE: "Trains its partner with the hacking kit, for good",
-            SKILL_MODULE: "Trains its partner in one skill, for good: a Skill Module (Stealth)"}
 
 
 def on(state: GameState | None = None) -> bool:
@@ -52,36 +47,10 @@ def on(state: GameState | None = None) -> bool:
     return bool((world or {}).get("hacking"))
 
 
-def upgrade_of(name: str) -> tuple[str, str] | None:
-    """An upgrade file's kind and its skill (for a Skill Module), or None if it isn't one."""
-    n = naming.real(name, "gear") if name else ""
-    n = re.sub(r"\s+", " ", n.lower().strip())
-    if n == MODULE:
-        return MODULE, ""
-    m = re.fullmatch(rf"{SKILL_MODULE}\s*\(([^)]+)\)", n)
-    if m:
-        skill = m.group(1).strip().replace("_", " ")
-        return (SKILL_MODULE, skill) if skill in rules.SKILLS else None
-    return None
-
-
-def shown(upgrade: str) -> str:
-    """An upgrade's name for the player: "Skill Module (Stealth)", in this world's names."""
-    up = upgrade_of(upgrade)
-    if not up:
-        return rules.titled(upgrade)
-    return rules.titled(up[0]) + (f" ({rules.titled(up[1])})" if up[1] else "")
-
-
-def slots(ch) -> int:
-    """A partner's upgrade slots: 2, then one more at levels 5, 11 and 17 (5 at most)."""
-    return 2 + sum(ch.level >= n for n in (5, 11, 17))
-
-
 def trained(state: GameState, ch) -> bool:
     """Trained with the hacking kit: the setting's classes and backgrounds, the Skilled feat, a Hacking Module."""
     hackers = (state.world or {}).get("hackers") or []
-    return ch.cls in hackers or (ch.background or "") in hackers or KIT in ch.tools or MODULE in ch.upgrades
+    return ch.cls in hackers or (ch.background or "") in hackers or KIT in ch.tools or "hacking module" in ch.upgrades
 
 
 def has_kit(ch) -> bool:
@@ -265,50 +234,6 @@ def turret_done(enc, a) -> list[Event]:
                   f"{a.name} switches off (its hacked rounds are up)")]
 
 
-# ── Upgrades (partners) ─────────────────────────────────────────────────────
-
-def install(state: GameState, name: str, remove: str = "") -> list[Event]:
-    """Install an upgrade file into the partner (the one acting): it's used up, and trains them for good. When
-    their slots are full, one must come out (remove names it, or the player picks): it's gone."""
-    from .actions import choose
-    ch = state.character
-    if state.acting != "partner" or not state.the_partner:
-        return [error("Only a partner can be upgraded: they're code. (In a game with one, flip to them first: F3.)")]
-    up = upgrade_of(name)
-    item = ch.find_item(name) if name else None
-    if not up or not item:
-        have = [i.name for i in ch.inventory if upgrade_of(i.name)]
-        return [error(f"{ch.name} has no upgrade file called that." + (
-            f" They have: {', '.join(shown(h) for h in have)}." if have else ""))]
-    kind, skill = up
-    label = MODULE if kind == MODULE else f"{SKILL_MODULE} ({skill})"
-    if label in ch.upgrades:
-        return [error(f"{ch.name} already has a {shown(label)}.")]
-    if kind == MODULE and trained(state, ch):
-        return [error(f"{ch.name} is already trained with the hacking kit.")]
-    if kind == SKILL_MODULE and skill in ch.skill_profs:
-        return [error(f"{ch.name} is already trained in {rules.titled(skill)}.")]
-    events: list[Event] = []
-    if len(ch.upgrades) >= slots(ch):
-        out = next((u for u in ch.upgrades if remove and _key(u) == _key(naming.real(remove, "gear"))), None)
-        if out is None:
-            i = choose(f"💾 {ch.name}'s upgrade slots are full ({slots(ch)})",
-                       "One has to come out to make room, and it's gone for good.",
-                       [f"Remove {shown(u)}" for u in ch.upgrades] + ["Cancel"], default=len(ch.upgrades))
-            if i >= len(ch.upgrades):
-                return [info("[dim]Nothing installed.[/dim]", "The player kept their upgrades: nothing installed")]
-            out = ch.upgrades[i]
-        ch.upgrades.remove(out)
-        events.append(info(f"[dim]{escape(shown(out))} removed, and gone.[/dim]",
-                           f"{ch.name}'s {out} upgrade removed (gone)"))
-    ch.remove_item(item.name, 1)
-    ch.upgrades.append(label)
-    what = "trained with the hacking kit" if kind == MODULE else f"trained in {rules.titled(skill)}"
-    return events + [Event("info", f"💾 [b]{escape(shown(label))}[/b] installed: {escape(ch.name)} is {what} "
-                                   f"now. [dim]({len(ch.upgrades)}/{slots(ch)} upgrade slots)[/dim]",
-                           f"{ch.name} (the partner) installed {label}: {what} ({len(ch.upgrades)}/{slots(ch)} slots)")]
-
-
 def gm_text(state: GameState) -> str:
     """The hacking rules, for the GM's setting block."""
     if not on(state):
@@ -327,10 +252,7 @@ def gm_text(state: GameState) -> str:
                                          "background") + ", plus anyone with the Skilled feat's pick or a Hacking "
              "Module. Untrained heroes can still try, with no training bonus."]
     if state.the_partner:
-        lines.append("The partner usually does the hacking (for_partner true outside fights). Partners can be "
-                     "upgraded: upgrade files (Hacking Module; Skill Module (a skill), like Skill Module "
-                     "(Stealth)) are items, found or bought, that the partner installs for good "
-                     "(install_upgrade), in a few slots (2, more at levels 5, 11, 17).")
+        lines.append("The partner usually does the hacking (for_partner true outside fights).")
     systems = [f"{s['name']}: {describe(s)}" for s in state.systems.values()]
     if systems:
         lines.append("Systems so far: " + "; ".join(systems) + ".")

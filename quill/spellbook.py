@@ -57,7 +57,7 @@ def max_level(ch) -> int:
 def granted(ch) -> set[str]:
     """Spells that come from somewhere other than the class's choices (don't count against the limits)."""
     out = set()
-    for f in ch.feats:
+    for f in ch.all_feats:  # (a partner's Program Module too)
         if f.startswith("magic initiate"):
             g = O.MAGIC_INITIATE[f.split("(")[1].rstrip(")")]
             out |= set(g["cantrips"]) | {g["spell"]}

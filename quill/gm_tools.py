@@ -13,7 +13,7 @@ import re
 
 from rich.markup import escape
 
-from . import actions, combat, hacking, journal, naming, rules, stories, voice
+from . import actions, combat, hacking, journal, naming, rules, stories, upgrades, voice
 from .character import name_key
 from .data import equipment as E
 from .data import items as I
@@ -600,9 +600,9 @@ TOOLS: list[dict] = [
     },
     {
         "name": "install_upgrade",
-        "description": "Only in a game with a partner: the partner installs an upgrade file they carry (Hacking "
-                       "Module, Skill Module (a skill)) for good. It's used up. If their slots are full, remove "
-                       "names the one that comes out (or the player is asked).",
+        "description": "Only in a game with a partner: the partner installs an upgrade file they carry (see the "
+                       "setting's list) for good. It's used up. If their slots are full, remove names the one that "
+                       "comes out (or the player is asked).",
         "input_schema": {"type": "object", "properties": {
             "item": {"type": "string"}, "remove": {"type": "string"},
         }, "required": ["item"]},
@@ -1540,5 +1540,5 @@ _HANDLERS = {
     "story": lambda state, dice, a: stories.gm_action(state, dice, a),
     "hack": lambda state, dice, a: hacking.hack(state, dice, a.get("system", ""), a.get("security", ""),
                                                 a.get("effect", ""), a.get("target", ""), a.get("sees_in_dark")),
-    "install_upgrade": lambda state, dice, a: hacking.install(state, a.get("item", ""), a.get("remove", "")),
+    "install_upgrade": lambda state, dice, a: upgrades.install(state, a.get("item", ""), a.get("remove", "")),
 }

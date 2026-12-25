@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 
-from quill import actions, combat, commands, gm_tools, hacking, worlds
+from quill import actions, combat, commands, gm_tools, hacking, upgrades, worlds
 from quill.dice import Dice
 from quill.state import GameState
 from tests.test_engine import Scripted
@@ -210,7 +210,7 @@ def test_partners_install_upgrades_into_a_few_slots(tmp_path, monkeypatch):
     out = gm_tools.dispatch(s, Dice(), "install_upgrade", {"item": "hacking module"})[1]  # (the GM: the partner's)
     assert out[0].kind == "error" and "no upgrade file" in out[0].text  # (it's Mara's, not Wisp's)
     with s.acting_as("hero"):
-        assert hacking.install(s, "hacking module")[0].kind == "error"  # (heroes aren't code)
+        assert upgrades.install(s, "hacking module")[0].kind == "error"  # (heroes aren't code)
     wisp.upgrades = ["junk", "hacking module", "skill module (nonsense)", "skill module (stealth)",
                      "skill module (arcana)", "skill module (history)"] * 2
     wisp.tools = ["hacking kit", "a spoon"]  # (human: Skilled, so a tool can be one of its picks)
@@ -219,7 +219,7 @@ def test_partners_install_upgrades_into_a_few_slots(tmp_path, monkeypatch):
     wisp.feats.remove("skilled")
     wisp.sanitize()
     assert wisp.tools == []  # (without Skilled, no tools of their own)
-    assert [hacking.slots(type("C", (), {"level": n})) for n in (1, 5, 11, 17)] == [2, 3, 4, 5]
+    assert [upgrades.slots(type("C", (), {"level": n})) for n in (1, 5, 11, 17)] == [2, 3, 4, 5]
 
 
 def test_skilled_at_a_level_up_can_teach_the_hacking_kit(tmp_path, monkeypatch):

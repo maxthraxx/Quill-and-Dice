@@ -338,7 +338,13 @@ class Character:
         return O.species(self.species)
 
     def has_feat(self, feat: str) -> bool:
-        return feat in self.feats
+        return feat in self.all_feats
+
+    @property
+    def all_feats(self) -> list[str]:
+        """Their feats, and the ones a partner's upgrades are (a Toughness Module is Tough)."""
+        from .upgrades import feats_of
+        return self.feats + feats_of(self.upgrades) if self.upgrades else self.feats
 
     @property
     def ac(self) -> int:
@@ -671,7 +677,7 @@ class Character:
         if name == "large form":
             return 1 if sp.get("giant_ancestry") and self.level >= 5 else 0
         if name == "magic initiate":
-            return 1 if any(f.startswith("magic initiate") for f in self.feats) else 0
+            return 1 if any(f.startswith("magic initiate") for f in self.all_feats) else 0
         if name.endswith(" (free)") and name[:-7] in self.species_spells:  # a lineage spell without a slot
             return O.free_casts(self.species, self.lineage, name[:-7], self.prof)
         return 0
@@ -821,6 +827,8 @@ class Character:
         for _, d, _ in self.magic_items():  # (Goggles of Night, a Robe of Eyes)
             seen = max(seen, d.get("darkvision", 0), seen + d.get("darkvision_plus", 0) if seen else
                        d.get("darkvision_plus", 0))
+        if "night-vision module" in self.upgrades:  # (a partner's upgrade)
+            seen = max(seen, 60)
         return max(seen, 60) if self.not_dwarf_belt() else seen
 
     def passive(self, skill: str) -> int:
@@ -842,9 +850,10 @@ class Character:
             + ("**" if sk in self.expertise and sk in self.skill_profs else "*" if sk in self.trained_skills else "")
             for sk in rules.SKILLS) + "  (* proficient, ** expertise)")
         if self.tools or self.upgrades:
+            from .upgrades import shown
             lines.append("Also: " + "; ".join(([f"trained with: {', '.join(t(x) for x in self.tools)}"]
                                                if self.tools else [])
-                                              + ([f"upgrades installed: {', '.join(t(u) for u in self.upgrades)}"]
+                                              + ([f"upgrades installed: {', '.join(map(shown, self.upgrades))}"]
                                                  if self.upgrades else [])) + ".")
         senses = [f"passive Perception {self.passive('perception')}", f"passive Insight {self.passive('insight')}",
                   f"passive Investigation {self.passive('investigation')}"]
@@ -1009,14 +1018,15 @@ class Character:
         # skills: the class's picks, two from the background and one from the species (three more for Skilled)
         most = len(data["skills"]) + 2 + 1 + 3 * self.feats.count("skilled") + (
             3 if data.get("lore_skills") and self.level >= 3 else 0)  # (College of Lore's Bonus Proficiencies)
-        from .hacking import TOOLS, slots, upgrade_of
+        from .hacking import TOOLS
+        from .upgrades import label, slots, upgrade_of
         self.tools = [x for x in dict.fromkeys(self.tools) if x in TOOLS][:3 * self.feats.count("skilled")]
         most -= len(self.tools)  # (Skilled's picks: skills or tools)
         self.skill_profs = [sk for sk in dict.fromkeys(self.skill_profs) if sk in rules.SKILLS][:most]
         self.fired = {g: max(0, min(int(n), E.WEAPONS[g]["reload"])) for g, n in self.fired.items()
                       if g in E.WEAPONS and E.WEAPONS[g].get("reload") and isinstance(n, int) and n > 0}
         ups = [upgrade_of(u) for u in dict.fromkeys(self.upgrades)]
-        self.upgrades = [k if k == "hacking module" else f"{k} ({s})" for k, s in (u for u in ups if u)][:slots(self)]
+        self.upgrades = [label(*u) for u in ups if u][:slots(self)]
         # Only conditions and weapons the game knows (the screen looks each one up, and shows their names)
         self.conditions = [x for x in dict.fromkeys(self.conditions) if isinstance(x, str) and x in rules.CONDITIONS]
         self.condition_timers = {k: v for k, v in self.condition_timers.items() if k in self.conditions}
@@ -1094,7 +1104,7 @@ class Character:
         """The class's saving throws, WIS and CHA for a level 15 rogue (Slippery Mind), and one from Resilient."""
         allowed = set(C.CLASSES[self.cls]["saves"]) | ({"WIS", "CHA"} if self.cls == "rogue" and self.level >= 15
                                                        else set())
-        extra = 1 if "resilient" in self.feats else 0
+        extra = self.all_feats.count("resilient")  # (the feat, or a partner's Firewall Modules)
         out = []
         for ab in dict.fromkeys(self.save_profs):
             if ab in allowed or (extra and ab in rules.ABILITIES):

@@ -183,6 +183,10 @@ def _gear(name: str) -> tuple[str, list[str]] | None:
         return found[0], ([name] if name != found[0] else [])
     if name in E.GEAR_NOTES or I.ammo_of(name):
         return name, []
+    from .upgrades import label, upgrade_of
+    up = upgrade_of(name)  # ("skill module (stealth)")
+    if up:
+        return label(*up), []
     return None
 
 
@@ -735,9 +739,10 @@ def gm_text(state: GameState) -> str:
                        "the old pistol and musket). Each modern gun holds a few shots, then the player reloads with a "
                        "Bonus Action (the app counts the shots).")]
     from .hacking import gm_text as hacking_text
-    hacks = hacking_text(state)
-    if hacks:
-        lines += ["", hacks]
+    from .upgrades import gm_text as upgrades_text
+    for more in (hacking_text(state), upgrades_text(state)):
+        if more:
+            lines += ["", more]
     return untagged("\n".join(lines).strip())
 
 

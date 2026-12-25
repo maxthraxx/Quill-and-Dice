@@ -264,6 +264,14 @@ GEAR_NOTES = {
     "hacking kit": "Cables, a handheld and code-breakers: hack doors, cameras and networks (an INT check)",
     "hacking module": "A partner's upgrade file: install it (/install) and they're trained with the hacking kit",
     "skill module": "A partner's upgrade file: install it (/install) and they're trained in its skill",
+    "program module": "A partner's upgrade file (/install): two cantrips and a 1st-level spell from its list, that "
+                      "spell free once a day",
+    "toughness module": "A partner's upgrade file (/install): +2 max HP for every level",
+    "reflex module": "A partner's upgrade file (/install): their proficiency bonus added to initiative",
+    "firewall module": "A partner's upgrade file (/install): trained in the saving throw named on it",
+    "targeting module": "A partner's upgrade file (/install): +2 to hit with ranged attacks",
+    "focus module": "A partner's upgrade file (/install): advantage on saves to keep a spell going when hit",
+    "night-vision module": "A partner's upgrade file (/install): they see in the dark, 60 feet",
 }
 _PROPS = {"light": "light (one in each hand)", "finesse": "uses STR or DEX", "thrown": "can be thrown",
           "two-handed": "needs both hands", "heavy": "heavy", "reach": "reaches 10 ft",
@@ -323,4 +331,4 @@ def describe(name: str) -> str:
         return f"Read it to cast {spell.title()} once; it crumbles after"
     if base.startswith("book (") and base.endswith(")"):  # "book (prayers)"
         return f"A book of {base[6:-1]}"
-    return GEAR_NOTES.get(base, "")
+    return GEAR_NOTES.get(base) or GEAR_NOTES.get(re.sub(r"\s*\(.*\)$", "", base), "")  # ("skill module (stealth)")

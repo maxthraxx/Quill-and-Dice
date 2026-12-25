@@ -8,7 +8,17 @@ from dataclasses import dataclass, field
 
 from rich.markup import escape
 
-from . import actions, combat, hacking, journal, naming, rules, settings, spellbook
+from . import (
+    actions,
+    combat,
+    hacking,
+    journal,
+    naming,
+    rules,
+    settings,
+    spellbook,
+    upgrades,
+)
 from .data import classes as C
 from .data import equipment as E
 from .data import items as I
@@ -96,8 +106,8 @@ def help_text(ch, who: str = "<name>") -> str:
     if world.get("hacking"):
         lines.append("  [b #7aa2f7]/hack[/]                  The systems you've hacked, and how far in   [dim](/hack "
                      "the door tries again)[/dim]")
-    if world.get("hacking") and world.get("partner"):
-        lines.append("  [b #7aa2f7]/install hacking module[/]   Install an upgrade file into your partner, for good")
+    if world.get("partner"):
+        lines.append("  [b #7aa2f7]/install toughness module[/] Install an upgrade file into your partner, for good")
     signout = ("\n  [b #7aa2f7]/signout[/]               Sign the game out of ChatGPT"
                if chatgpt_login.signed_in() else "")
     cmd = f"/control {who}"
@@ -570,8 +580,8 @@ def c_hack(state, dice, arg):
         "  [dim]Nothing hacked yet. Say what you hack, like \"I hack the door\".[/dim]"]
     if state.the_partner:
         p = state.character if state.acting == "partner" else state.the_partner
-        lines.append(f"  [dim]{escape(p.name)}'s upgrades ({len(p.upgrades)}/{hacking.slots(p)} slots): "
-                     f"{escape(', '.join(hacking.shown(u) for u in p.upgrades)) or 'none yet'}[/dim]")
+        lines.append(f"  [dim]{escape(p.name)}'s upgrades ({len(p.upgrades)}/{upgrades.slots(p)} slots): "
+                     f"{escape(', '.join(upgrades.shown(u) for u in p.upgrades)) or 'none yet'}[/dim]")
     return Outcome([Event("system", "\n".join(lines))])
 
 
@@ -580,9 +590,12 @@ def c_install(state, dice, arg):
     if not state.the_partner:
         return Outcome([error("Only a partner can be upgraded.")])
     if not arg.strip():
-        return Outcome([error("Install what? Like /install hacking module.")])
+        mate = state.character if state.acting == "partner" else state.the_partner
+        have = [upgrades.shown(i.name) for i in mate.inventory if upgrades.upgrade_of(i.name)]
+        return Outcome([error("Install what? Like /install toughness module." + (
+            f" {mate.name} has: {', '.join(have)}." if have else f" {mate.name} has no upgrade files yet."))])
     with state.acting_as("partner"):
-        return Outcome(hacking.install(state, arg.strip()))
+        return Outcome(upgrades.install(state, arg.strip()))
 
 
 def c_partner(state, dice, arg):

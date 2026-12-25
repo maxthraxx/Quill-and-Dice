@@ -376,3 +376,65 @@ def test_a_world_and_its_ready_made_heroes_can_say_what_gear_they_start_with(tmp
     _, problems = worlds.read(folder)
     assert any("modern gun" in p for p in problems) and any("too rare" in p for p in problems)
     assert any("doesn't know any gear called \"Moon Rocks\"" in p for p in problems)
+
+
+# ── Upgrades: a partner is code ─────────────────────────────────────────────
+
+def test_each_upgrade_is_the_feat_it_copies_and_comes_out_cleanly(tmp_path, monkeypatch):
+    from quill import upgrades
+    s = pair(tmp_path)
+    wisp = s.the_partner
+    assert upgrades.slots(wisp) == 2 and wisp.level == 3
+    monkeypatch.setattr(actions, "ask_choice", lambda title, body, options: 0)  # (slots full: out goes the first)
+    with s.acting_as("partner"):
+        hp, init = wisp.hp_max, sum(v for _, v in wisp.initiative_parts())
+        for item in ("toughness module", "Reflex Module", "firewall module (Constitution)", "targeting module",
+                     "focus module", "night vision module", "program module (cleric)", "toughness module"):
+            wisp.add_item(upgrades.label(*upgrades.upgrade_of(item)))
+        out = upgrades.install(s, "toughness module")
+        assert wisp.hp_max == hp + 6 and wisp.has_feat("tough") and "6 more max HP" in out[0].text
+        upgrades.install(s, "reflex module")
+        assert sum(v for _, v in wisp.initiative_parts()) == init + wisp.prof and wisp.has_feat("alert")
+        assert "tough" not in wisp.feats  # (the feats are the upgrades', not their own)
+        out = upgrades.install(s, "firewall module (con)")  # (out goes the Toughness Module, and its HP)
+        assert "Toughness Module removed" in out[0].text and wisp.hp_max == hp and not wisp.has_feat("tough")
+        assert "CON" in wisp.save_profs and "Constitution saving throws" in out[1].text
+        wisp.sanitize()
+        assert "CON" in wisp.save_profs  # (a save keeps it)
+        upgrades.install(s, "targeting module")  # (out goes the Reflex Module)
+        assert wisp.upgrades == ["firewall module (con)", "targeting module"] and not wisp.has_feat("alert")
+        upgrades.install(s, "focus module")  # (out goes the Firewall: the save goes with it)
+        assert "CON" not in wisp.save_profs and wisp.has_feat("war caster") and wisp.has_feat("archery")
+        refused = upgrades.install(s, "program module (cleric)")  # (a Sage: Magic Initiate (Wizard) already)
+        assert refused[0].kind == "error" and "one is all anyone gets" in refused[0].text
+        wisp.feats.remove("magic initiate (wizard)")
+        spells = list(wisp.spells)
+        upgrades.install(s, "program module (cleric)")  # (out goes the Targeting Module)
+        assert {"guidance", "sacred flame", "bless"} <= set(wisp.spells) and wisp.uses_left("magic initiate") == 1
+        upgrades.install(s, "night vision module")  # (out goes the Focus Module)
+        assert wisp.darkvision == 60 and not wisp.has_feat("war caster")
+        upgrades.install(s, "toughness module")  # (out goes the Program Module, and its spells)
+        assert wisp.upgrades == ["night-vision module", "toughness module"] and wisp.spells == spells
+        assert wisp.hp_max == hp + 6
+
+
+def test_upgrade_files_are_gear_the_gm_and_settings_know():
+    from quill import upgrades
+    from quill.data import equipment as E
+    assert "+2 max HP" in E.describe("toughness module") and "skill" in E.describe("skill module (stealth)")
+    assert worlds._gear("firewall module (wisdom)") == ("firewall module (wis)", [])
+    assert upgrades.shown("firewall module (wis)") == "Firewall Module (WIS)"
+    assert upgrades.upgrade_of("program module (bard)") is None and upgrades.upgrade_of("skill module (x)") is None
+
+
+def test_a_toughness_module_keeps_giving_at_each_level_up(tmp_path, monkeypatch):
+    from quill import upgrades
+    s, plain = pair(tmp_path), pair(tmp_path / "plain")
+    s.the_partner.add_item("toughness module")
+    with s.acting_as("partner"):
+        upgrades.install(s, "toughness module")
+    monkeypatch.setattr(actions, "ask_choice", lambda title, body, options: len(options) - 1)  # (the usual picks)
+    for game in (s, plain):
+        actions.gain_xp(game, 2700 - game.hero.xp)  # (level 4, the partner too)
+    assert s.the_partner.level == plain.the_partner.level == 4
+    assert s.the_partner.hp_max - plain.the_partner.hp_max == 2 * 4  # (2 for every level, this one too)

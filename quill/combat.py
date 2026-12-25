@@ -10049,7 +10049,7 @@ def _spirit_grip(state: GameState, dice: Dice, m: Combatant) -> list[Event]:
 
 def _initiate_spell(ch) -> str | None:
     from .data import origins as O
-    for f in ch.feats:
+    for f in ch.all_feats:
         if f.startswith("magic initiate"):
             return O.MAGIC_INITIATE[f.split("(")[1].rstrip(")")]["spell"]
     return None
