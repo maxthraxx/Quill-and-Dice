@@ -124,4 +124,5 @@ def gm_text(state: GameState) -> str:
             "up), rival_item (an upgrade file the rival puts up), player_item (one of the pair's things)}. Nobody "
             "dies in a duel: at 0 HP anyone is just out of it (a partner crashes), and the app pays the bet when it "
             "ends (the rival yielding or running is a win; enemies_surrendered). Never pay a bet yourself. In a "
-            "real fight an enemy's partner can be destroyed for good, unless you say it gets away.")
+            "real fight an enemy's partner can be destroyed for good, unless you say it gets away. Once the player "
+            "accepts a duel, start it in that same reply: don't ask again.")

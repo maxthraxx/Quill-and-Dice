@@ -269,3 +269,16 @@ def test_no_cameras_only_with_hacking(tmp_path):
     gm_tools.dispatch(s, Dice(), "start_combat", {"enemies": [{"kind": "goblin"}], "backing": "partner",
                                                   "no_cameras": True})
     assert s.encounter.cameras
+
+
+def test_in_a_hacking_world_someone_always_backs_up(tmp_path):
+    s = game(tmp_path)
+    _, out = gm_tools.dispatch(s, Dice(), "start_combat", {"enemies": [{"kind": "goblin"}]})
+    assert backup.backing(s.the_partner) and s.encounter.backed == "partner"  # (the real world: the partner)
+    assert any("No backing given" in (e.gm or "") for e in out) and any("set_scene cameras" in (e.gm or "")
+                                                                         for e in out)
+    s.encounter.combatants = [c for c in s.encounter.combatants if c.ally or c.is_player]
+    combat.end_combat(s, "victory")
+    gm_tools.dispatch(s, Dice(), "start_combat", {"enemies": [{"kind": "goblin"}], "duel": {"rival": "Jax"}})
+    assert backup.backing(s.hero) and not backup.backing(s.the_partner)  # (a duel: partner against partner)
+    assert hacking.PROGRAM in s.encounter.enemies()[0].traits  # (the rival's partner: code)

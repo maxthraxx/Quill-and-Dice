@@ -123,6 +123,11 @@ def begin(state: GameState, who: str) -> list[Event]:
                   f"{ch.name} is backing up this fight (out of reach; only helps: hacks, assist, healing, step_in)")]
 
 
+def backing_name(state: GameState) -> str:
+    """Who's backing up now (a name), or ""."""
+    return next((c.name for c in (state.hero, state.the_partner) if c and backing(c)), "")
+
+
 def end(state: GameState) -> None:
     """The fight is over: both are just themselves again."""
     for ch in (state.hero, state.the_partner):

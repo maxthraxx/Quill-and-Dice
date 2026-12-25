@@ -601,9 +601,10 @@ TOOLS: list[dict] = [
             "cover": {"type": "boolean", "description": "True if there's darkness, thick brush, crates or other "
                                                         "cover to hide behind here. A new location resets it to "
                                                         "false unless you say."},
-            "cameras": {"type": "boolean", "description": "Only in a fight that started with no cameras (a world "
-                                                         "with hacking): true once a search turns up a hidden one, "
-                                                         "so the one backing up can see the fight again."},
+            "cameras": {"type": "boolean", "description": "Only in a fight, in a world with hacking: false if "
+                                                         "there are no cameras the one backing up can see it "
+                                                         "through (then they can only heal and hack); true once a "
+                                                         "search turns up a hidden one."},
             "in_water": {"type": "boolean", "description": "True if the player is in water here (swimming, "
                                                            "underwater). Only matters to an aboleth's curse "
                                                            "(slimy): they heal only in water. A new location "
@@ -878,21 +879,35 @@ def _start_combat(state, dice, a):
     bout, why = duel.make(state, a["duel"]) if fresh and "duel" in a else ({}, "")
     if why:
         return [error(why)]
-    backing = backup.begin(state, str(a.get("backing") or "")) if fresh else []
+    who = str(a.get("backing") or "")
+    guessed = fresh and who not in ("hero", "partner") and hacking.on(state) and bool(state.the_partner)
+    if guessed:  # (here they can't both be in it: the partner backs up in the real world, the hero in a duel)
+        who = "hero" if "duel" in a else "partner"
+    backing = backup.begin(state, who) if fresh else []
     events = combat.start_combat(state, dice, enemies, a.get("surprise", "none"), bool(a.get("underwater")))
     if fresh and (not state.encounter or any(e.kind == "error" for e in events)):
         backup.end(state)  # (no fight: nobody's backing up)
         backing = []
     events = backing + events
     if fresh and backing and state.encounter:
-        state.encounter.backed = str(a["backing"])
+        state.encounter.backed = who
+        if guessed:
+            events.append(info("", f"No backing given, so {backup.backing_name(state)} is backing up (here the "
+                                   "two can't both be in a fight). If that's wrong (a fight inside a network: the "
+                                   "hero backs up), end_combat other and start it again with backing."))
     if fresh and bout and state.encounter and not any(e.kind == "error" for e in events):
         state.encounter.duel = bout
         events = duel.begin(bout) + events
+        for e in state.encounter.enemies() if hacking.on(state) else []:  # (partner against partner: code)
+            if hacking.PROGRAM not in e.traits:
+                e.traits.append(hacking.PROGRAM)
     if fresh and state.encounter and a.get("no_cameras") and hacking.on(state) and state.the_partner:
         state.encounter.cameras = False
         events.append(info("📷 [dim]No cameras here: whoever's backing up can't see the fight (healing and hacks "
                            "only).[/dim]", "No cameras in this fight"))
+    elif fresh and state.encounter and hacking.on(state) and state.the_partner and not bout:
+        events.append(info("", "Cameras: on, so the one backing up can shield and help. If this place has none "
+                               "(you've said so, or it's off the grid), call set_scene cameras false now."))
     if state.encounter and not any(e.kind == "error" for e in events):
         q = state.quest_for(str(a.get("quest") or ""))
         if q and not state.encounter.quest:
