@@ -115,3 +115,21 @@ def test_modern_guns_only_in_a_world_that_says_guns_yes(tmp_path):
     assert "Modern guns are in this world" in worlds.gm_text(s)
     s.save()
     assert GameState.load(s.save_path()).world["guns"] is True
+
+
+def test_a_loading_weapon_fires_once_per_action_even_with_extra_attack():
+    s = armed("light crossbow", bullets=0)
+    s.character.add_item("bolts", 20)
+    s.character.add_item("dagger")
+    s.character.level = 5  # (a level-5 ranger: Extra Attack, two attacks with the Attack action)
+    assert s.character.attacks_per_action == 2
+    d, gob = fight(s)
+    assert not any(e.kind == "error" for e in combat.player_attack(s, d, gob.name, "light crossbow"))
+    assert s.encounter.attacks_left == 1
+    again = combat.player_attack(s, d, gob.name, "light crossbow")
+    assert again[0].kind == "error" and "Loading weapon" in again[0].text and s.encounter.attacks_left == 1
+    gob.range = "close"
+    assert not any(e.kind == "error" for e in combat.player_attack(s, d, gob.name, "dagger"))  # (the other attack)
+    s.encounter.extra_actions = 1  # (Action Surge: a new action, a new shot)
+    gob.range = "far"
+    assert not any(e.kind == "error" for e in combat.player_attack(s, d, gob.name, "light crossbow"))

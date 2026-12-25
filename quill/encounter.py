@@ -150,6 +150,7 @@ class Encounter:
     once: dict[str, int] = field(default_factory=dict)  # once-per-turn features -> turns_begun when used
     thrown: list[str] = field(default_factory=list)  # thrown weapons to pick up after the fight
     ammo_used: dict[str, int] = field(default_factory=dict)  # arrows, bolts... shot this fight
+    loading_fired: bool = False  # a Loading weapon (a crossbow, a musket) has fired with this action: once per action
     readied: list[str] = field(default_factory=list)  # allies standing their ground with an attack readied (ids)
     playing: str = ""  # a companion whose turn the player is playing now (their id), waiting for their commands
     ally_attacks: int = 0  # ...and the attacks they have left this turn (their Multiattack)
@@ -248,7 +249,8 @@ HERO_FIELDS = ("action_used", "bonus_used", "attacks_left", "last_target", "move
                "extra_attack_used", "slot_spell_cast", "extra_actions", "haste_action", "moved", "stepped",
                "dodging", "sworn", "defender_ac", "dancing", "scintillating", "hurt_since_turn", "player_cover",
                "reckless", "exposed", "off_balance", "marked_by", "swallowed_by", "rage_fed", "spare", "smite_with",
-               "smite", "steady_aim", "still", "player_turns", "once", "thrown", "ammo_used")
+               "smite", "steady_aim", "still", "player_turns", "once", "thrown", "ammo_used",
+               "loading_fired")
 
 
 def _defaults() -> dict:

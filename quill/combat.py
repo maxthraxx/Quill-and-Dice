@@ -703,6 +703,7 @@ def _begin_player_turn(state: GameState) -> list[Event]:
     if "ethereal" in state.character.effects:  # (Blink: back at the start of your turn)
         state.character.effects.remove("ethereal")
     enc.extra_actions = 0
+    enc.loading_fired = False
     enc.moved = enc.dodging = enc.steady_aim = enc.still = False
     enc.reckless = enc.exposed = enc.rage_fed = False
     enc.reaction_used = rules.no_reactions(state.character.conditions)  # (a copper dragon's breath: no reactions)
@@ -5811,10 +5812,15 @@ def player_attack(state: GameState, dice: Dice, target: str | None = None, weapo
         return [error(f"You're out of {ammo}!")]
     if W.magazine(wname) and not W.shots_left(ch, wname):
         return [error(f"Your {titled(wname)} is empty: /reload it (a Bonus Action).")]
+    same_action = enc.is_player_turn and enc.attacks_left > 0  # (this attack is the rest of an Attack action)
+    if "loading" in props and same_action and enc.loading_fired:
+        return [error(f"Your {titled(wname)} is a Loading weapon: it fires once per action, however many attacks "
+                      "you get. Make your other attacks with another weapon, or /end your turn.")]
 
     err = _spend(state, "attack")
     if err:
         return [error(err)]
+    enc.loading_fired = "loading" in props or (same_action and enc.loading_fired)
     shot = W.pick_ammo(ch, ammo, t) if ammo else ""
     if shot:
         ch.remove_item(shot)

@@ -264,7 +264,8 @@ GEAR_NOTES = {
     "skill module": "A partner's upgrade file: install it (/install) and they're trained in its skill",
 }
 _PROPS = {"light": "light (one in each hand)", "finesse": "uses STR or DEX", "thrown": "can be thrown",
-          "two-handed": "needs both hands", "heavy": "heavy", "reach": "reaches 10 ft", "loading": "slow to load"}
+          "two-handed": "needs both hands", "heavy": "heavy", "reach": "reaches 10 ft",
+          "loading": "fires once per action"}
 
 
 def describe(name: str) -> str:
