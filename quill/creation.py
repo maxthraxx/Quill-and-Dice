@@ -243,7 +243,8 @@ def _background(c: dict, ask: Ask, _name: AskName) -> bool:
     lines = []
     for i, bg in enumerate(order, 1):
         b = O.BACKGROUNDS[bg]
-        lines.append(f"{i}. {titled(bg)}: raises {'/'.join(b['abilities'])}; skills {', '.join(b['skills'])}; "
+        skills = ", ".join(map(titled, b["skills"]))
+        lines.append(f"{i}. {titled(bg)}: raises {'/'.join(b['abilities'])}; skills {skills}; "
                      f"feat {titled(origin_feat(bg, c.get('who', 'hero')))}")
     asked = (naming.current() or {}).get("background_question") or "What did you do before adventuring?"
     i = _pick(ask, "📜 Background", asked + "\n\n" + "\n\n".join(lines),
@@ -319,8 +320,9 @@ def _skills(c: dict, ask: Ask, _name: AskName) -> bool:
         if not options:
             break
         i = _pick(ask, f"🧰 Class skill {n + 1} of {count}",
-                  f"Your background already gives you {', '.join(bg_skills)}."
-                  + (f" Picked so far: {', '.join(chosen)}." if chosen else ""), [titled(s) for s in options])
+                  f"Your background already gives you {', '.join(map(titled, bg_skills))}."
+                  + (f" Picked so far: {', '.join(map(titled, chosen))}." if chosen else ""),
+                  [titled(s) for s in options])
         if i is None:
             return False
         chosen.append(options[i])

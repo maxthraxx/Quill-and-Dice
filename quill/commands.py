@@ -1371,15 +1371,18 @@ def _skill_or_ability(state, q: str) -> str | None:
     if ability:
         return (f"💡 [b]{rules.ABILITY_NAMES[ability]}[/b] ({ability}): {rules.ABILITY_USES[ability]} "
                 f"Yours: {ch.abilities[ability]} ({signed(ch.mod(ability))}).")
+    q = naming.real(q, "skill")  # (a world's name for it: /rules tech)
     skill = q if q in rules.SKILLS else None
     if not skill and len(q) >= 3 and not any(k.startswith(q) for k in rules.GLOSSARY):  # (/rules percep)
         skill = next((k for k in rules.SKILLS if k.startswith(q)), None)
     if not skill:
         return None
     parts = ", ".join(f"{n} {signed(v)}" for n, v in ch.skill_parts(skill))
-    return (f"💡 [b]{titled(skill)}[/b] ({rules.SKILLS[skill]} skill): {rules.SKILL_USES[skill]} "
+    own = naming.note("skill", skill)  # (a world's own skill: what it's for there)
+    uses = own[:1].upper() + own[1:].rstrip(".") + "." if own else rules.SKILL_USES[skill]
+    return (f"💡 [b]{titled(skill)}[/b] ({rules.SKILLS[skill]} skill): {uses} "
             f"Yours: {signed(ch.skill_bonus(skill))} ({parts}). The GM asks for it when the outcome is uncertain; "
-            f"/check {skill} rolls it just to see how you'd do.")
+            f"/check {titled(skill).lower()} rolls it just to see how you'd do.")
 
 
 def c_settings(state, dice, arg):

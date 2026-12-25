@@ -306,3 +306,27 @@ def test_a_ready_made_hero_can_have_a_label():
     assert problems == []
     hero = world.heroes[0]
     assert hero.label == "Investigator" and hero.background == "criminal"
+
+
+def test_a_setting_can_rename_skills(tmp_path):
+    from quill import commands, rules
+    folder = tmp_path / "Skill Marches"
+    shutil.copytree(MARCHES, folder)
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text().replace(
+        "## Backgrounds", "## Skills\n- Arcana = Tech: how machines work.\n\n## Backgrounds", 1))
+    world, problems = worlds.read(folder)
+    assert problems == [], problems
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    worlds.begin(s, world)
+    try:
+        assert rules.titled("arcana") == "Tech"
+        assert rules.resolve_stat("tech") == ("skill", "arcana") == rules.resolve_stat("arcana")
+        text = commands._skill_or_ability(s, "tech")
+        assert "Tech" in text and "How machines work." in text and "magic" not in text
+        assert "skill: arcana = Tech" in worlds.gm_text(s)
+    finally:
+        naming.use(None)
+    assert rules.titled("arcana") == "Arcana"
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text().replace("Arcana = ", "Hacking = "))
+    _, problems = worlds.read(folder)
+    assert any("skill called" in p for p in problems), problems

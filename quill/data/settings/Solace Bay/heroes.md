@@ -30,6 +30,10 @@ Each class picks one of these at level 3: only the name changes.
 - Draconic Sorcery = Hardcoded: a Glitch whose code makes it tough, with one kind of damage it's best at.
 - Fiend Patron = Dark Web Patron: Jailbroken code from somewhere very bad.
 
+## Skills
+- Arcana = Tech: how code, machines and Everkind's systems work.
+- Religion = Belief: faiths, cults, and what people put their trust in.
+
 ## Backgrounds
 - Acolyte = Caretaker: made (or raised) to look after people.
 - Criminal = Street kid: grew up getting by on quick hands, and knows how to get in where they aren't wanted.

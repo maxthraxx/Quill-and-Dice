@@ -22,7 +22,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import naming
+from . import naming, rules
 from .data import classes as C
 from .data import equipment as E
 from .data import items as I
@@ -48,9 +48,10 @@ MONEY_WORDS = {"gold pieces": "gp", "gold piece": "gp", "gold": "gp", "gp": "gp"
                "silver piece": "sp", "silver": "sp", "sp": "sp", "copper pieces": "cp", "copper piece": "cp",
                "copper": "cp", "cp": "cp"}
 _HERO_SECTIONS = {"classes": "class", "class": "class", "species": "species", "backgrounds": "background",
-                  "background": "background", "subclasses": "subclass", "subclass": "subclass"}
+                  "background": "background", "subclasses": "subclass", "subclass": "subclass", "skills": "skill",
+                  "skill": "skill"}
 KIND_WORDS = {"class": "class", "species": "species", "background": "background", "gear": "item",
-              "spell": "spell", "monster": "monster", "subclass": "subclass"}
+              "spell": "spell", "monster": "monster", "subclass": "subclass", "skill": "skill"}
 QUESTION_MAX = 120  # (a setting's background question)
 SECTION_KIND = {"heroes.md": None, "gear.md": "gear", "spells.md": "spell", "monsters.md": "monster"}
 
@@ -166,6 +167,8 @@ def _choices(kind: str) -> list[str]:
         return list(M.MONSTERS)
     if kind == "subclass":
         return [s.lower() for s in C.SUBCLASSES.values()]
+    if kind == "skill":
+        return list(rules.SKILLS)
     return list(E.WEAPONS) + [f"{a} armor" for a in E.ARMOR] + ["shield"] + list(I.ITEMS) + list(E.GEAR_NOTES)
 
 
@@ -225,6 +228,9 @@ def known(kind: str, name: str) -> tuple[str, list[str]] | None:
     if kind == "monster":
         key = M.find(n)
         return (key, [n] if n != key else []) if key else None
+    if kind == "skill":
+        n = n.replace("_", " ")
+        return (n, []) if n in rules.SKILLS else None
     if kind == "subclass":  # ("Life Domain", or its short name "life": kept as the name the game shows)
         shown = C.SUBCLASSES.get(n) or next((s for s in C.SUBCLASSES.values() if s.lower() == n), None)
         return (shown.lower(), []) if shown else None
@@ -844,6 +850,9 @@ Not in this world: Dragonborn, Tiefling
 
 ## Subclasses     (what each class picks at level 3)
 - Life Domain = Order of the Lamp
+
+## Skills
+- Arcana = Old Lore
 
 ## Ready-made heroes
 ### Mara Vell

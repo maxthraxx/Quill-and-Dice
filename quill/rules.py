@@ -135,7 +135,7 @@ def xp_for_next(level: int) -> int | None:
 
 def resolve_stat(text: str) -> tuple[str, str]:
     """Turn user text into ('skill', 'stealth') or ('ability', 'DEX')."""
-    q = " ".join(text.lower().replace("_", " ").split())
+    q = naming.real(" ".join(text.lower().replace("_", " ").split()), "skill")  # (a world's name: "tech")
     if not q:
         raise ValueError("Which skill or ability? e.g. stealth, perception, STR.")
     for ab, full in ABILITY_NAMES.items():
@@ -143,7 +143,7 @@ def resolve_stat(text: str) -> tuple[str, str]:
             return "ability", ab
     if q in SKILLS:
         return "skill", q
-    matches = [s for s in SKILLS if s.startswith(q)]
+    matches = [s for s in SKILLS if s.startswith(q) or naming.shown(s).lower().startswith(q)]
     if len(matches) == 1:
         return "skill", matches[0]
     matches = [ab for ab, full in ABILITY_NAMES.items() if full.lower().startswith(q)]
