@@ -178,7 +178,8 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
             sys["wins"] = 0 if sys["level"] == "open" else sys["wins"]
             events.append(Event("info", f"[#9ece6a]💻 {escape(ch.name)} has control of {escape(sys['name'])}.[/]",
                                 f"{ch.name} hacked {sys['name']} ({sys['level']}): in. Say what it does" + (
-                                    "" if effect else " (the story's call)")))
+                                    "" if effect else " (the story's call; a cash machine's money comes only from "
+                                                      "hack again with effect cash_out, never change_inventory)")))
             return events + _effect(state, dice, effect, foe, sees_in_dark or [], sys)
         events.append(info(f"   [dim]{sys['wins']}/{need} successes. Keep going.[/dim]",
                            f"{sys['name']}: {sys['wins']}/{need} successes, not in yet"))

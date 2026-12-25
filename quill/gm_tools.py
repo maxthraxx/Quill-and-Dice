@@ -600,8 +600,9 @@ TOOLS: list[dict] = [
             "effect": {"type": "string", "enum": [e.replace(" ", "_") for e in [*hacking.EFFECTS, *hacking.OUTSIDE]],
                        "description": "What the hack does once they're in: in a fight, any but cash_out (ram only "
                                       "with a car in the scene; crash and scramble only on an enemy started with "
-                                      "program true). Outside a fight, only cash_out (a cash machine); for anything "
-                                      "else, leave it out and tell what happens."},
+                                      "program true). Outside a fight, only cash_out: give it on every hack of a cash "
+                                      "machine or ATM (its money comes only this way, rolled by the app: never "
+                                      "change_inventory); for anything else, leave it out and tell what happens."},
             "target": {"type": "string", "description": "shut_a_door, jam, ram, crash or scramble: the enemy's name."},
             "sees_in_dark": {"type": "array", "items": {"type": "string"},
                              "description": "lights_out: enemies you made up that see in the dark (the app "
