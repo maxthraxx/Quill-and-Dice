@@ -89,6 +89,7 @@ class World:
     partners: list[Hero] = field(default_factory=list)  # ready-made ones
     hacking: bool = False  # hacking is a rule here ("Hacking: yes"): the hacking kit, systems, upgrades
     hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
+    guns: bool = False  # modern guns are here ("Guns: yes"): handguns, rifles... that hold a few shots and reload
     folder: str = ""
 
     def as_saved(self) -> dict:
@@ -98,7 +99,7 @@ class World:
                             for r in self.renames],
                 "removed": {k: list(v) for k, v in self.removed.items() if v},
                 "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
-                "partner": self.partner, "hacking": self.hacking, "hackers": list(self.hackers)}
+                "partner": self.partner, "hacking": self.hacking, "hackers": list(self.hackers), "guns": self.guns}
 
 
 def _lines(text: str) -> list[str]:
@@ -464,10 +465,12 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
     world = World(title or folder.name[:TITLE_MAX], folder=folder.name)
     blurb, hackers = [], ""
     for line in intro:
-        m = re.match(r"\s*(partners?|hacking)\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
+        m = re.match(r"\s*(partners?|hacking|guns)\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
         trained = re.match(r"\s*trained in hacking\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         if m and m.group(1).lower() == "hacking":
             world.hacking = m.group(2).lower() in ("yes", "true")
+        elif m and m.group(1).lower() == "guns":
+            world.guns = m.group(2).lower() in ("yes", "true")
         elif m:
             world.partner = m.group(2).lower() in ("yes", "true")
         elif trained:
@@ -576,6 +579,9 @@ out, never gone for good.)
 Intelligence check. Then a line like "Trained in hacking: Wizard, Rogue, Sage" says which classes and
 backgrounds are trained with the kit; partners can also install a Hacking Module to learn it.)
 
+(Add a line "Guns: yes" for a world with modern guns: the Handgun, Revolver, Rifle, Shotgun and Automatic
+Rifle. Each holds a few shots, and reloading is a Bonus Action. The old Pistol and Musket are in every world.)
+
 heroes.md (if you want it)
 ## Classes
 - Ranger = Hunter
@@ -669,6 +675,10 @@ def gm_text(state: GameState) -> str:
         lines += ["", "Not in this world (never use them; the app refuses them):"]
         for kind, names in removed.items():
             lines.append(f"- {kind}: {', '.join(names)}")
+    if w.get("guns"):
+        lines += ["", ("Modern guns are in this world: the handgun, revolver, rifle, shotgun and automatic rifle (and "
+                       "the old pistol and musket). Each modern gun holds a few shots, then the player reloads with a "
+                       "Bonus Action (the app counts the shots).")]
     from .hacking import gm_text as hacking_text
     hacks = hacking_text(state)
     if hacks:

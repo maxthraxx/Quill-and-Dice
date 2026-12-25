@@ -199,6 +199,7 @@ def _world(saved) -> dict:
                      if isinstance(k, str) and isinstance(v, list)}
     w["partner"] = saved.get("partner") is True
     w["hacking"] = saved.get("hacking") is True
+    w["guns"] = saved.get("guns") is True
     w["hackers"] = [h for h in saved.get("hackers") or [] if isinstance(h, str)] if isinstance(
         saved.get("hackers"), list) else []
     return w

@@ -93,7 +93,11 @@ def real(name: str, kind: str) -> str:
 
 
 def gone(kind: str, name: str) -> bool:
-    """Whether this D&D name is "Not in this world"."""
+    """Whether this D&D name is "Not in this world" (and the modern guns, in a world that doesn't say "Guns: yes")."""
+    if kind == "gear" and not (_WORLD[0] or {}).get("guns"):
+        from .data.equipment import WEAPONS
+        if WEAPONS.get(clean(name), {}).get("reload"):
+            return True
     return clean(name) in _GONE.get(kind, ())
 
 

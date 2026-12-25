@@ -91,3 +91,27 @@ def test_shots_are_saved_and_the_gm_sees_them():
     gm_tools.dispatch(s, Dice(), "player_action", {"action": "reload"})
     assert W.shots_left(s.character, "revolver") == 6
     assert "/reload" in commands.help_text(s.character) and "/reload" not in commands.help_text(premade())
+
+
+def test_modern_guns_only_in_a_world_that_says_guns_yes(tmp_path):
+    import shutil
+
+    from quill import naming, worlds
+    from tests.test_worlds import MARCHES
+    s = armed("longbow")
+    out, _ = gm_tools.dispatch(s, Dice(), "change_inventory", {"item": "revolver", "qty": 1})
+    assert "isn't in this world" in out and not s.character.find_item("revolver")  # (plain fantasy: no revolvers)
+    out, _ = gm_tools.dispatch(s, Dice(), "change_inventory", {"item": "pistol", "qty": 1})
+    assert not out.startswith("error")  # (the old pistol is in every world)
+    folder = tmp_path / "Gunmetal Marches"
+    shutil.copytree(MARCHES, folder)
+    (folder / "world.md").write_text((folder / "world.md").read_text().replace("\n", "\nGuns: yes\n", 1))
+    world, problems = worlds.read(folder)
+    assert problems == [] and world.guns and world.as_saved()["guns"] is True
+    worlds.begin(s, world)
+    assert naming.current()["guns"]
+    out, _ = gm_tools.dispatch(s, Dice(), "change_inventory", {"item": "revolver", "qty": 1})
+    assert not out.startswith("error") and s.character.find_item("revolver")
+    assert "Modern guns are in this world" in worlds.gm_text(s)
+    s.save()
+    assert GameState.load(s.save_path()).world["guns"] is True
