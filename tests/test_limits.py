@@ -200,12 +200,15 @@ def test_a_partner_models_versions_are_asked_without_the_fantasy():
         return 0
     assert creation._lineage(ask, "elf", "Scout model") == "drow"
     assert seen[-1][0] == "🤖 Scout model"
-    assert seen[-1][2][:3] == ["Night: darkvision out to 120 feet",
-                               ("Extra program: one extra wizard cantrip, as a built-in program"),
-                               "Fast: faster: 35 ft speed"]
-    assert not any("Elf" in o or "Drow" in o for o in seen[-1][2])
+    assert seen[-1][2][:3] == ["Night", "Extra program", "Fast"]
+    assert "1. Night: darkvision out to 120 feet." in seen[-1][1]
+    assert "3. Fast: moves faster (35 ft speed)." in seen[-1][1]
+    assert not any("Elf" in o or "Drow" in o for o in seen[-1][2]) and "Elf" not in seen[-1][1]
+    assert creation._lineage(ask, "tiefling", "Grey") == "abyssal"
+    assert seen[-1][2][:3] == ["Malware build", "Drain build", "Overheat build"]
+    assert "poison" in seen[-1][1] and "Toxin" not in seen[-1][1] and "Decay" not in seen[-1][1]
     assert creation._lineage(ask, "dragonborn", "Burst") == "black"  # (acid: one question, no colours)
-    assert "burst" in seen[-1][1] and seen[-1][0] == "🤖 Burst model" and len(seen) == 2
+    assert "burst" in seen[-1][1] and seen[-1][0] == "🤖 Burst model" and len(seen) == 3
     assert creation._lineage(ask, "goliath", "Heavy") == "cloud" and "built in" in seen[-1][1]
 
 

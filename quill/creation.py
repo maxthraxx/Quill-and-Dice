@@ -167,9 +167,17 @@ def _species(c: dict, ask: Ask, _name: AskName) -> bool | None:
 # A partner model's versions (the species' lineages, legacies and ancestries), told without the fantasy: a Scout
 # model comes in three versions, not three kinds of elf.
 VERSIONS = {"drow": "Night", "high elf": "Extra program", "wood elf": "Fast", "forest gnome": "Animal link",
-            "rock gnome": "Tinker", "abyssal": "Toxin-proof", "chthonic": "Decay-proof", "infernal": "Fire"}
-VERSION_BLURBS = {"high elf": "one extra wizard cantrip, as a built-in program", "forest gnome": "talks to small "
-                  "animals (and Minor Illusion)", "rock gnome": "builds small clockwork gadgets"}
+            "rock gnome": "Tinker", "abyssal": "Malware build", "chthonic": "Drain build", "infernal": "Overheat build"}
+VERSION_BLURBS = {"high elf": "one extra wizard cantrip, as a built-in program", "wood elf": "moves faster (35 ft "
+                  "speed)", "forest gnome": "talks to small "
+                  "animals (and Minor Illusion)", "rock gnome": "builds small clockwork gadgets",
+                  "abyssal": "built-in programs that corrupt and slow things down (a toxic cloud; later ones that "
+                  "sicken, or freeze a target in place). Corrupting code barely hurts it (resists poison)",
+                  "chthonic": "built-in programs that drain power and weaken (a cold, draining touch; later a "
+                  "shield of borrowed power, and one that saps strength). Draining barely hurts it (resists "
+                  "necrotic)",
+                  "infernal": "built-in programs that burn (a bolt of heat; later a burst that hits back when "
+                  "it's struck, and one that kills the lights). Heat barely hurts it (resists fire)"}
 
 
 def _version(ask: Ask, sp: str, model: str) -> str | None | bool:
@@ -191,9 +199,10 @@ def _version(ask: Ask, sp: str, model: str) -> str | None | bool:
         return None
     if len(order) == 1:
         return order[0]
-    i = _pick(ask, f"🤖 {model}", "Which version?",
-              [f"{VERSIONS.get(o, titled(o))}: {VERSION_BLURBS.get(o, LINEAGE_BLURBS.get(o, ''))}".rstrip(": ")
-               for o in order])
+    names = [VERSIONS.get(o, titled(o)) for o in order]
+    about = "\n\n".join(f"{n}. {name}: {VERSION_BLURBS.get(o, LINEAGE_BLURBS.get(o, ''))}.".replace(": .", ".")
+                         for n, (name, o) in enumerate(zip(names, order, strict=True), 1))
+    i = _pick(ask, f"🤖 {model}", f"Which version?\n\n{about}", names)
     return False if i is None else order[i]
 
 
