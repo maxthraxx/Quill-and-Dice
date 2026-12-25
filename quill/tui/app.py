@@ -294,6 +294,9 @@ class SidePanel(VerticalScroll):
                 backing = backup.backing(c) and not (s.acting == "partner" and backup.body(s))
                 if backing:
                     yield Static("[dim]Backing up, out of reach: you can only help.[/dim]", classes="row")
+                    if backup.blind(s):
+                        yield Static("[#e0af68]📷 No cameras: you can't see the fight. Heal or hack only (hack the "
+                                     f"cameras, or cast {titled('detect magic')}, to see again).[/]", classes="row")
                 for part in ("Action", "Bonus action", "Move"):
                     if backing and part not in options:  # (nothing to help with: not "used")
                         continue

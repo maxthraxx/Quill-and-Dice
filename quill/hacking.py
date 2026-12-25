@@ -42,6 +42,8 @@ EFFECTS = {"lights out": "the lights go out: enemies that can't see in the dark 
                   "their training bonus), 2d10 bludgeoning and knocked prone if it fails, half if it succeeds",
            "crash": "one enemy program (an AI, a virus, someone's partner) crashes: it loses its next turn",
            "scramble": "one enemy program is scrambled: on its next turn it attacks one of its own side",
+           "cameras": "the camera system: whoever's backing up can see the fight again (in a fight that started "
+                      "with no cameras: shielding and help are back)",
            "ride": "the partner, backing up, goes into a machine in the scene (target: drone, robot or heavy "
                    "machine) and fights through it from their next turn; it's open security (one roll, DC 12), "
                    "and only the machine gets hurt"}
@@ -113,7 +115,8 @@ def hack(state: GameState, dice: Dice, name: str, level: str = "", effect: str =
     effect = {"shut door": "shut a door", "take over turret": "take over", "turret": "take over",
               "drone": "take over", "jam weapon": "jam", "lights": "lights out", "car": "ram",
               "atm": "cash out", "cash": "cash out", "body": "ride", "borrow": "ride", "possess": "ride",
-              "ride machine": "ride", "borrow a body": "ride"}.get(effect, effect)
+              "ride machine": "ride", "borrow a body": "ride", "camera": "cameras", "camera system": "cameras",
+              "cameras on": "cameras"}.get(effect, effect)
     if effect and effect not in EFFECTS and effect not in OUTSIDE:
         raise ValueError(f"effect must be one of: {', '.join([*EFFECTS, *OUTSIDE])}")
     if effect in EFFECTS and not enc:
@@ -224,6 +227,10 @@ def _effect(state: GameState, dice: Dice, effect: str, foe, sees_in_dark: list[s
     if effect == "ride":  # (foe: the kind of machine)
         from . import backup
         return backup.ride(state, foe)
+    if effect == "cameras":
+        from . import backup
+        return backup.cameras_back(state, "The cameras are yours!") or [
+            Event("combat", "📷 The cameras are yours.", "Cameras hacked (they could be seen already)")]
     if effect == "lights out":
         from .data.monster_senses import sees_in_dark as dark_sight
         seers = {_key(n) for n in sees_in_dark}  # (the GM's word, for an enemy it made up)

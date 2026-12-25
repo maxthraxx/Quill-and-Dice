@@ -133,6 +133,10 @@ TOOLS: list[dict] = [
                                        "up, out of reach (from the story: the partner in the handheld while the "
                                        "hero's jumped in the real world; the hero outside while the partner fights "
                                        "in a network). Leave out when both are in it."},
+            "no_cameras": {"type": "boolean", "description": "Only in a setting with hacking and a partner: true if "
+                                                             "there are no cameras the one backing up can see the "
+                                                             "fight through (then they can't shield or help, only "
+                                                             "heal and hack)."},
             "underwater": {"type": "boolean", "description": "True if the fight is in the water, the player swimming "
                                                              "or submerged (a sunken wreck, a flooded cave, a lake). "
                                                              "Weapons drag, fire is weak, the player holds their "
@@ -588,6 +592,9 @@ TOOLS: list[dict] = [
             "cover": {"type": "boolean", "description": "True if there's darkness, thick brush, crates or other "
                                                         "cover to hide behind here. A new location resets it to "
                                                         "false unless you say."},
+            "cameras": {"type": "boolean", "description": "Only in a fight that started with no cameras (a world "
+                                                         "with hacking): true once a search turns up a hidden one, "
+                                                         "so the one backing up can see the fight again."},
             "in_water": {"type": "boolean", "description": "True if the player is in water here (swimming, "
                                                            "underwater). Only matters to an aboleth's curse "
                                                            "(slimy): they heal only in water. A new location "
@@ -867,6 +874,10 @@ def _start_combat(state, dice, a):
     events = backing + events
     if fresh and backing and state.encounter:
         state.encounter.backed = str(a["backing"])
+    if fresh and state.encounter and a.get("no_cameras") and hacking.on(state) and state.the_partner:
+        state.encounter.cameras = False
+        events.append(info("📷 [dim]No cameras here: whoever's backing up can't see the fight (healing and hacks "
+                           "only).[/dim]", "No cameras in this fight"))
     if state.encounter and not any(e.kind == "error" for e in events):
         q = state.quest_for(str(a.get("quest") or ""))
         if q and not state.encounter.quest:
@@ -1384,6 +1395,13 @@ def _set_scene(state, dice, a):
     if "cover" in a:
         state.cover = bool(a["cover"])
         events.append(info(f"📍 [b]{state.location}[/b]", f"Location: {state.location}"))
+    if "cameras" in a and state.encounter:
+        if a["cameras"]:
+            events += backup.cameras_back(state, "A hidden camera turns up!")
+        elif hacking.on(state) and state.the_partner:
+            state.encounter.cameras = False
+            events.append(info("📷 [dim]The cameras go dark: whoever's backing up can't see the fight.[/dim]",
+                               "No cameras now"))
     if a.get("advance_minutes"):
         state.advance(int(a["advance_minutes"]))
         events.append(info(f"[dim]🕯 {state.time_str}[/dim]", f"Time: {state.time_str}"))

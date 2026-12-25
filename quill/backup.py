@@ -68,6 +68,32 @@ def body_kind(name: str) -> str:
                                           if word in said.split() and word != "machine"), "")
 
 
+NO_CAMERAS = ("{who} can't see the fight: there are no cameras here. Hack the camera system (/hack the cameras), or "
+              "find hidden ones ({detect}). Healing and hacks still work.")
+
+
+def no_cameras(state: GameState) -> str:
+    from .rules import titled
+    return NO_CAMERAS.format(who=state.character.name, detect=titled("detect magic"))
+
+
+def blind(state: GameState) -> bool:
+    """The one acting is backing up in a fight with no cameras: they can't see it to shield or help."""
+    from . import hacking
+    enc = state.encounter
+    return bool(enc and not enc.cameras and backing(state.character) and hacking.on(state))
+
+
+def cameras_back(state: GameState, why: str) -> list[Event]:
+    """The cameras are found (Detect Signals), or hacked: the one backing up can see the fight again."""
+    enc = state.encounter
+    if not enc or enc.cameras:
+        return []
+    enc.cameras = True
+    return [Event("combat", f"📷 [b]{why}[/b] Whoever's backing up can see the fight again: shielding and help are "
+                            "back.", f"Cameras back ({why}): the one backing up can shield and help again")]
+
+
 def can_harm(state: GameState) -> str:
     """Why the one acting can't attack enemies (backing up, and not in a machine), or ""."""
     ch = state.character
@@ -161,7 +187,7 @@ def turn_options(state: GameState) -> list[tuple[str, list[str]]]:
     ch, enc = state.character, state.encounter
     action: list[str] = []
     if not enc.action_used:
-        action.append("/assist")
+        action += [] if blind(state) else ["/assist"]
         if any((E.potion(i.name) or {}).get("heal") and "potion" in i.name for i in ch.inventory):
             action.append("/send potion")
         if hacking.on(state) and hacking.has_kit(ch):
@@ -174,8 +200,9 @@ def turn_options(state: GameState) -> list[tuple[str, list[str]]]:
     on = f" on {mate.name.split()[0].lower()}" if mate else ""
 
     def helpful(time: str) -> list[str]:  # (healing, and buffs that can go on someone else: on the other one)
-        return [f"/cast {k}{on}" for k in combat._castable(state, time)
-                if S.SPELLS[k]["kind"] == "heal" or k in combat.OTHER_BUFFS]
+        return [f"/cast {k}{'' if k == 'detect magic' else on}" for k in combat._castable(state, time)
+                if S.SPELLS[k]["kind"] == "heal" or k in combat.OTHER_BUFFS and not blind(state)
+                or k == "detect magic" and blind(state)]
     bonus = helpful("bonus") if not enc.bonus_used else []
     action += helpful("action") if not enc.action_used else []
     out = [(part, cmds) for part, cmds in (("Action", action), ("Bonus action", bonus)) if cmds]
@@ -192,6 +219,8 @@ def assist(state: GameState) -> list[Event]:
         return [error("You're not in a fight. (Out of one, tell the GM how you help.)")]
     if mate.hp <= 0:
         return [error(f"{mate.name} is down: heal them first.")]
+    if blind(state):
+        return [error(no_cameras(state))]
     err = actions.spend(state, "action")
     if err:
         return [error(err)]
@@ -316,4 +345,10 @@ def gm_text(state: GameState) -> str:
                      "to leave it). So in the real world start fights with the partner backing up (never offer "
                      "them to step in: the app refuses), and in a network with the hero backing up (they can't "
                      "go in).")
+        lines.append("Cameras: the one backing up in the real world sees the fight through cameras. Start a fight "
+                     "with no_cameras true when there are none they can use (a back alley, an old building, an "
+                     "ambush somewhere off the grid); then they can't shield or help (no /assist, no Shield of "
+                     "Faith or Bless on the other), only heal (the med-band) and hack. Hacking the camera system "
+                     "(effect cameras) or casting Detect Magic (Detect Signals) finds them and brings that back; if "
+                     "a search by the hero turns up a hidden camera, set_scene cameras true.")
     return " ".join(lines)

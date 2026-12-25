@@ -8245,6 +8245,8 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
     held = backup.can_harm(state) if backup.harmful(key, S.SPELLS[key]) else ""
     if held:  # (backing up: only spells that help their side)
         return [error(held.replace("can't attack", "can't cast a spell at the enemies"))]
+    if backup.blind(state) and _for_mate(state, key, targets):  # (shielding needs to see the fight)
+        return [error(backup.no_cameras(state))]
     ring_wish = None  # (a Ring of Three Wishes asked for another spell: its Wish copies it, for a charge)
     if device and key != "wish" and ch.find_item(device):
         found = I.find(ch.find_item(device).name)
@@ -9133,6 +9135,9 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
             events.append(info(f"   🔧 Your {item} is whole again.", f"Mending repairs the PC's {item}"))
         elif key == "contact other plane":
             events += _contact_other_plane(state, dice)
+        elif key == "detect magic" and enc and not enc.cameras and hacking.on(state):  # (Detect Signals: hidden
+            events.append(info(f"   {sp['desc']}", "Detect Magic: senses the hidden cameras"))  # cameras turn up)
+            events += backup.cameras_back(state, "Hidden cameras found!")
         elif key == "sanctuary":
             events.append(info("   🛡 You're warded: anyone who tries to attack you must pass a WIS save "
                                f"(DC {ch.spell_dc}) or pick another target. It ends if you attack, cast a spell "

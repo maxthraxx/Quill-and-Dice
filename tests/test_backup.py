@@ -224,3 +224,48 @@ def test_time_passes_for_the_one_not_being_played(tmp_path):
     commands.handle(s, Dice(), "/partner")  # (back to Mara: Wisp's Mage Armor still runs out after 8 hours)
     gm_tools.dispatch(s, Dice(), "set_scene", {"advance_minutes": 9 * 60})
     assert "mage armor" not in wisp.effects
+
+
+def test_with_no_cameras_the_one_backing_up_can_only_heal_and_hack(tmp_path):
+    s = game(tmp_path)
+    wisp = s.the_partner
+    wisp.spells += ["shield of faith", "cure wounds", "detect magic"]
+    d = Dice(Scripted([10] * 200))
+    _, out = gm_tools.dispatch(s, d, "start_combat", {"enemies": [{"kind": "goblin", "range": "close"}],
+                                                      "backing": "partner", "no_cameras": True})
+    assert not s.encounter.cameras and any("No cameras here" in e.text for e in out)
+    blocks, _ = gm.user_blocks(s, None, "hi", None)
+    assert any("NO CAMERAS" in b.get("text", "") for b in blocks)
+    turn_of(s, d, "partner")
+    said = [c for _part, cmds in combat.turn_options(s) for c in cmds]
+    assert "/assist" not in said and "/cast shield of faith on mara" not in said
+    assert "/cast cure wounds on mara" in said and "/cast detect magic" in said
+    for line in ("/assist", "/cast shield of faith on mara"):
+        out = commands.handle(s, d, line).events
+        assert out[0].kind == "error" and "no cameras" in out[0].text and not s.encounter.action_used, line
+    back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))  # (kept in the save)
+    assert back.encounter.cameras is False
+    out = commands.handle(s, d, "/cast detect magic").events  # (Detect Signals: hidden ones turn up)
+    assert s.encounter.cameras and any("Hidden cameras found" in e.text for e in out)
+    assert "/assist" in [c for _part, cmds in combat.turn_options(s) for c in cmds] or s.encounter.action_used
+
+
+def test_hacking_the_cameras_or_the_gm_brings_them_back(tmp_path):
+    s = game(tmp_path)
+    d = Dice(Scripted([15] * 200))
+    gm_tools.dispatch(s, d, "start_combat", {"enemies": [{"kind": "goblin", "range": "close"}],
+                                             "backing": "partner", "no_cameras": True})
+    turn_of(s, d, "partner")
+    out = hacking.hack(s, d, "the cameras", "open", "camera")
+    assert s.encounter.cameras and any("The cameras are yours" in e.text for e in out), [e.text for e in out]
+    gm_tools.dispatch(s, d, "set_scene", {"cameras": False})
+    assert not s.encounter.cameras
+    gm_tools.dispatch(s, d, "set_scene", {"cameras": True})
+    assert s.encounter.cameras
+
+
+def test_no_cameras_only_with_hacking(tmp_path):
+    s = pair(tmp_path)  # (a fantasy world with a partner: no cameras to speak of)
+    gm_tools.dispatch(s, Dice(), "start_combat", {"enemies": [{"kind": "goblin"}], "backing": "partner",
+                                                  "no_cameras": True})
+    assert s.encounter.cameras

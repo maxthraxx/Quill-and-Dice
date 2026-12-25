@@ -161,6 +161,8 @@ class Encounter:
     # for whichever of the two isn't acting, and swapped in when they act (GameState.act_as).
     backed: str = ""  # who the GM started the fight with backing up: "hero", "partner" (or "": both in it)
     helped: bool = False  # (the Help action, from the one backing up: advantage on this hero's next attack)
+    cameras: bool = True  # (a world with hacking: False when the one backing up can't see the fight, so can't shield
+    #                        or help it, only heal and hack)
     other: dict = field(default_factory=dict)
 
     def swap_heroes(self) -> None:

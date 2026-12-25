@@ -739,7 +739,8 @@ def user_blocks(state: GameState, last_sent: tuple[str, ...] | None, player_text
             summary += ("\nIN THIS FIGHT: " + (f"{' and '.join(out)} backing up (out of reach; only helping)"
                                                 if out else "both in the fight") + (
                 f"; {partner.name} is fighting through {ride.name} ({ride.hp}/{ride.hp_max} HP, only it gets hurt)"
-                if ride else ""))
+                if ride else "") + ("; NO CAMERAS (the one backing up can only heal and hack)"
+                                    if not state.encounter.cameras else ""))
     sheet, summary = _untagged(sheet), _untagged(summary)
     story, setting = gm_text(state), worlds.gm_text(state)  # (untagged already)
     old_sheet, old_summary, old_story, old_setting = (last_sent if last_sent and len(last_sent) == 4
