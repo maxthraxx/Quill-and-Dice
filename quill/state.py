@@ -202,6 +202,10 @@ def _world(saved) -> dict:
     w["guns"] = saved.get("guns") is True
     w["hackers"] = [h for h in saved.get("hackers") or [] if isinstance(h, str)] if isinstance(
         saved.get("hackers"), list) else []
+    only = saved.get("only") if isinstance(saved.get("only"), dict) else {}
+    w["only"] = {who: {k: [n for n in v if isinstance(n, str)] for k, v in kinds.items()
+                       if k in ("class", "species") and isinstance(v, list)}
+                 for who, kinds in only.items() if who in ("hero", "partner") and isinstance(kinds, dict)}
     return w
 
 

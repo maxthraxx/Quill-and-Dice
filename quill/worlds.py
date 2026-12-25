@@ -92,6 +92,7 @@ class World:
     hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
     guns: bool = False  # modern guns are here ("Guns: yes"): handguns, rifles... that hold a few shots and reload
     gear: list = field(default_factory=list)  # (D&D name, how many) every new hero and partner starts with
+    only: dict = field(default_factory=dict)  # "hero" / "partner" -> "class" / "species" -> the only D&D names
     folder: str = ""
 
     def as_saved(self) -> dict:
@@ -101,7 +102,8 @@ class World:
                             for r in self.renames],
                 "removed": {k: list(v) for k, v in self.removed.items() if v},
                 "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
-                "partner": self.partner, "hacking": self.hacking, "hackers": list(self.hackers), "guns": self.guns}
+                "partner": self.partner, "hacking": self.hacking, "hackers": list(self.hackers), "guns": self.guns,
+                "only": {who: {k: list(v) for k, v in kinds.items()} for who, kinds in self.only.items()}}
 
 
 def _lines(text: str) -> list[str]:
@@ -477,6 +479,44 @@ def _hackers(text: str, world: World, problems: list[str]) -> None:
             world.hackers.append(found)
 
 
+def _only(who: str, kind: str, text: str, world: World, problems: list[str]) -> None:
+    """A "Hero classes:" (or "Partner species:"...) line: the only classes or species heroes (or partners) can be
+    here, in this world's names or D&D's."""
+    line = f"world.md, {who.title()} {'classes' if kind == 'class' else 'species'}"
+    if who == "partner" and not world.partner:
+        problems.append(f"{line}: but world.md doesn't say \"Partner: yes\".")
+        return
+    names = []
+    for part in (p.strip(" .") for p in text.split(",")):
+        if not part:
+            continue
+        real = naming.clean(part)
+        for r in world.renames:  # (the world's name, or the D&D one)
+            if r.kind == kind and naming.clean(r.new) == real:
+                real = r.old.split(" (")[0]
+        found = (known(kind, real) or (None,))[0]
+        found = found and found.split(" (")[0]
+        if not found:
+            problems.append(_unknown(kind, part, line))
+        elif found in world.removed.get(kind, []):
+            problems.append(f"{line}: {found.title()} is listed as Not in this world.")
+        elif found not in names:
+            names.append(found)
+    if names:
+        world.only.setdefault(who, {})[kind] = names
+
+
+def _fits(h: Hero, who: str, world: World, problems: list[str]) -> None:
+    """A ready-made hero (or partner) is one of the classes and species heroes (or partners) can be here."""
+    for kind, real in (("class", h.cls), ("species", h.species)):
+        only = world.only.get(who, {}).get(kind)
+        if only and real not in only:
+            shown = {r.old.split(" (")[0]: r.new for r in world.renames if r.kind == kind}
+            problems.append(f"heroes.md, {h.name}: a {who} here can't be a {shown.get(real, real.title())} (world.md's "
+                            f"{who.title()} {'classes' if kind == 'class' else 'species'} line: "
+                            f"{', '.join(shown.get(n, n.title()) for n in only)}).")
+
+
 def read(folder: Path) -> tuple[World | None, list[str]]:
     """A setting folder read into a World, and what's wrong with it in plain words (a setting with problems can't
     be played until they're fixed). Checked against the D&D names, whatever world the game is showing."""
@@ -506,8 +546,14 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
     title, intro, sections = _sections(texts["world.md"])
     problems = [] if title else ["world.md needs the setting's title on its first line, like \"# Fantasy\"."]
     world = World(title or folder.name[:TITLE_MAX], folder=folder.name)
-    blurb, hackers, gear = [], "", ""
+    blurb, hackers, gear, limits = [], "", "", []
     for line in intro:
+        limit = re.match(r"\s*(heroes|hero|partners|partner)\s+(classes|class|species)\s*[:=]\s*(.+)", _plain(line),
+                         re.IGNORECASE)
+        if limit:
+            limits.append((limit.group(1).lower().rstrip("s").replace("heroe", "hero"),
+                           "species" if limit.group(2).lower() == "species" else "class", limit.group(3)))
+            continue
         m = re.match(r"\s*(partners?|hacking|guns)\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
         trained = re.match(r"\s*trained in hacking\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         starting = re.match(r"\s*starting gear\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
@@ -538,6 +584,12 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
             _other(name, texts[name], kind, world, problems)
     _clashes(world, problems)
     _hackers(hackers, world, problems)
+    for who, kind, text in limits:
+        _only(who, kind, text, world, problems)
+    for h in world.heroes:
+        _fits(h, "hero", world, problems)
+    for h in world.partners:
+        _fits(h, "partner", world, problems)
     world.gear = _gear_line(gear, "world.md, Starting gear", world, problems) if gear else []
     for h in world.heroes + world.partners:
         h.gear = _gear_line(h.gear[0], f"heroes.md, {h.name}'s Gear", world, problems) if h.gear else []
@@ -630,6 +682,10 @@ backgrounds are trained with the kit; partners can also install a Hacking Module
 
 (Add a line "Guns: yes" for a world with modern guns: the Handgun, Revolver, Rifle, Shotgun and Automatic
 Rifle. Each holds a few shots, and reloading is a Bonus Action. The old Pistol and Musket are in every world.)
+
+(Add lines like "Hero classes: Fighter, Rogue, Monk, Barbarian" and "Hero species: Human" and heroes here can
+only be those (in this world's names or D&D's); "Partner classes:" and "Partner species:" lines do the same for
+partners. Leave them out and anything not marked Not in this world is allowed.)
 
 (Add a line like "Starting gear: Lantern, 2 Torches" and every new hero here, and their partner, starts with it
 on top of their class's gear. A ready-made hero in heroes.md can have their own line too, like "Gear: Handgun,
@@ -734,6 +790,13 @@ def gm_text(state: GameState) -> str:
         lines += ["", "Not in this world (never use them; the app refuses them):"]
         for kind, names in removed.items():
             lines.append(f"- {kind}: {', '.join(names)}")
+    for who, kinds in (w.get("only") or {}).items():
+        said = "; ".join(f"{'classes' if k == 'class' else 'species'} {', '.join(v)}" for k, v in kinds.items() if v)
+        if said:
+            lines += ["", f"In this world {'heroes' if who == 'hero' else 'partners'} can only be these (D&D names): "
+                          f"{said}. Never give one anything their class or species couldn't have"
+                          + (" (so no spellcasting for a hero whose class has none: a spell-like effect comes only "
+                             "from gear or their partner)." if who == "hero" else ".")]
     if w.get("guns"):
         lines += ["", ("Modern guns are in this world: the handgun, revolver, rifle, shotgun and automatic rifle (and "
                        "the old pistol and musket). Each modern gun holds a few shots, then the player reloads with a "

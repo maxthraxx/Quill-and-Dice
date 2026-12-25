@@ -1179,7 +1179,7 @@ class DungeonApp(App):
         ch = creation.build_your_own(self.ask_choice, lambda default: self._ask(NamePrompt(default, "partner"), None),
                                      lambda name: self._ask(PronounPrompt(name), None),
                                      lambda name, text: self._ask(BackstoryPrompt(name, text), None),
-                                     level=state.character.level)
+                                     level=state.character.level, who="partner")
         if ch is None:  # backed out: to the ready-made partners (or out, if there are none)
             if self._world and self._world.partners:
                 self.call_from_thread(self._pick_partner, state)
@@ -1201,7 +1201,7 @@ class DungeonApp(App):
             return out
         out = []
         for cls, (name, about, kw) in PREMADES.items():
-            if naming.gone("class", cls) or naming.gone("species", kw["species"]):
+            if not naming.allowed("class", cls) or not naming.allowed("species", kw["species"]):
                 continue
             if naming.active():  # ("Goliath fighter. A tough..." in the world's names)
                 kind = kw.get("lineage") if kw["species"] == "elf" else kw["species"]

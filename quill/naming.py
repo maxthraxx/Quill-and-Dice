@@ -15,6 +15,7 @@ _GONE: dict[str, set[str]] = {}  # kind -> D&D names not in this world
 _MONEY: dict[str, str] = {}  # "gp" / "sp" / "cp" -> the world's name for it
 _NOTES: dict[tuple[str, str], str] = {}  # (kind, D&D name) -> the setting's note on it
 _LINEAGES: dict[str, list[str]] = {}  # species -> the only lineages in this world
+_ONLY: dict[str, dict[str, set[str]]] = {}  # "hero" / "partner" -> kind -> the only D&D names they can be
 _WORLD: list[dict | None] = [None]  # the world in use, as given to use()
 _IN_TEXT: list[re.Pattern | None] = [None]  # renamed names of two words or more, as written in the game's text
 KINDS = ("class", "species", "background", "gear", "spell", "monster")
@@ -33,6 +34,7 @@ def use(world: dict | None) -> None:
     _MONEY.clear()
     _NOTES.clear()
     _LINEAGES.clear()
+    _ONLY.clear()
     for r in (world or {}).get("renames", []):
         _SHOWN[r["old"]] = r["new"]
         if r.get("note"):
@@ -44,6 +46,8 @@ def use(world: dict | None) -> None:
         _GONE[kind] = set(names)
     _MONEY.update((world or {}).get("money", {}))
     _LINEAGES.update((world or {}).get("lineages", {}))
+    for who, kinds in ((world or {}).get("only") or {}).items():
+        _ONLY[who] = {kind: set(names) for kind, names in kinds.items() if names}
     long = sorted((o for o in _SHOWN if " " in o and "(" not in o), key=len, reverse=True)
     _IN_TEXT[0] = re.compile(r"\b(" + "|".join(re.escape(_title(o)) for o in long) + r")\b") if long else None
 
@@ -99,6 +103,13 @@ def gone(kind: str, name: str) -> bool:
         if WEAPONS.get(clean(name), {}).get("reload"):
             return True
     return clean(name) in _GONE.get(kind, ())
+
+
+def allowed(kind: str, name: str, who: str = "hero") -> bool:
+    """Whether a hero (or a partner: who) in this world can be this class or species: it's in the world, and in
+    the setting's "Hero classes:" (or "Partner species:"...) line, if it has one."""
+    only = _ONLY.get(who, {}).get(kind)
+    return not gone(kind, name) and (not only or clean(name) in only)
 
 
 def note(kind: str, name: str) -> str:

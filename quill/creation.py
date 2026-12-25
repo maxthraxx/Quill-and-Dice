@@ -68,15 +68,17 @@ BREATH = {"acid": ["black", "copper"], "lightning": ["blue", "bronze"], "fire": 
 
 
 def build_your_own(ask: Ask, ask_name: AskName, ask_pronouns: AskPronouns | None = None,
-                   ask_backstory: AskBackstory | None = None, level: int | None = None) -> Character | None:
+                   ask_backstory: AskBackstory | None = None, level: int | None = None,
+                   who: str = "hero") -> Character | None:
     """Walk through making a character. Returns it, or None if the player backs out of the first step. level: a
-    partner's, which is the hero's (not asked)."""
+    partner's, which is the hero's (not asked). who: "partner" for one (a setting can let partners be classes or
+    species its heroes can't)."""
     steps = [_class, _species, _background, _level, _scores, _bonus, _skills, _gear, _name,
              partial(_pronouns, ask_pronouns=ask_pronouns), partial(_backstory, ask_backstory=ask_backstory),
              _confirm]
     if level:
         steps.remove(_level)
-    choices: dict = {"level": level} if level else {}
+    choices: dict = {"level": level, "who": who} if level else {"who": who}
     i, way = 0, 1
     while 0 <= i < len(steps):
         went = steps[i](choices, ask, ask_name)
@@ -114,7 +116,7 @@ def _blurb(kind: str, key: str, blurbs: dict[str, str]) -> str:
 
 
 def _class(c: dict, ask: Ask, _name: AskName) -> bool:
-    book = pages([cls for cls in PREMADES if not naming.gone("class", cls)])
+    book = pages([cls for cls in PREMADES if naming.allowed("class", cls, c.get("who", "hero"))])
     page = next((n for n, p in enumerate(book) if c.get("cls") in p), 0)
     while True:
         order = book[page]
@@ -131,9 +133,13 @@ def _class(c: dict, ask: Ask, _name: AskName) -> bool:
         return True
 
 
-def _species(c: dict, ask: Ask, _name: AskName) -> bool:
+def _species(c: dict, ask: Ask, _name: AskName) -> bool | None:
+    order = [sp for sp in O.SPECIES if naming.allowed("species", sp, c.get("who", "hero"))]
+    if len(order) == 1 and not (O.SPECIES[order[0]].get("lineages") or O.SPECIES[order[0]].get("ancestries")
+                                or O.SPECIES[order[0]].get("legacies")):
+        c["species"], c["lineage"] = order[0], None  # (a world where heroes are only human: nothing to ask)
+        return None
     while True:
-        order = [sp for sp in O.SPECIES if not naming.gone("species", sp)]
         body = "\n\n".join(f"{i}. {titled(sp)}: {_blurb('species', sp, SPECIES_BLURBS)}"
                            for i, sp in enumerate(order, 1))
         i = _pick(ask, "🧝 Species", body, [titled(sp) for sp in order])

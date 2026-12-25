@@ -1,0 +1,83 @@
+"""A setting's limits on who heroes and partners can be: "Hero classes: Fighter, Rogue" and "Hero species: Human"
+(say, a world where only partners use magic), and the same for partners."""
+
+import json
+import shutil
+
+from quill import creation, naming, worlds
+from quill.state import GameState
+from tests.test_partner import PARTNERS
+from tests.test_worlds import MARCHES
+
+
+def limited(tmp_path, lines, partner=True):
+    folder = tmp_path / "Limited Marches"
+    shutil.copytree(MARCHES, folder)
+    head = ("Partner: yes\n" if partner else "") + lines
+    (folder / "world.md").write_text((folder / "world.md").read_text().replace("\n", "\n" + head, 1))
+    if partner:
+        (folder / "heroes.md").write_text((folder / "heroes.md").read_text() + PARTNERS)
+    return worlds.read(folder)
+
+
+def offered(step, who):
+    """The options a creation step shows (without Back), for a hero or a partner."""
+    seen = []
+
+    def ask(title, body, options):
+        seen.append(options[:-1])
+        return len(options) - 1  # (Back: just looking)
+    c = {"who": who}
+    went = step(c, ask, None)
+    return seen[0] if seen else c, went
+
+
+def test_a_setting_limits_its_heroes_classes_and_species(tmp_path):
+    world, problems = limited(tmp_path, "Hero classes: Fighter, Rogue, Hunter\nHero species: Marcher\n")
+    assert problems == [], problems
+    assert world.only == {"hero": {"class": ["fighter", "rogue", "ranger"], "species": ["human"]}}
+    saved = world.as_saved()
+    assert saved["only"]["hero"]["species"] == ["human"]
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    worlds.begin(s, world)
+    back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))
+    assert back.world["only"] == saved["only"]
+
+
+def test_wrong_lines_are_explained(tmp_path):
+    _, problems = limited(tmp_path / "a", "Hero classes: Fighter, Rogue\n")  # (Mara Vell is a Hunter)
+    assert any("Mara Vell: a hero here can't be a Hunter" in p and "Sellsword, Cutpurse" in p
+               for p in problems), problems
+    _, problems = limited(tmp_path / "b", "Partner classes: Fighter\n")  # (Wisp is a Scholar)
+    assert any("Wisp: a partner here can't be a Scholar" in p for p in problems), problems
+    _, problems = limited(tmp_path / "c", "Partner classes: Fighter, Scholar\n", partner=False)
+    assert any("doesn't say \"Partner: yes\"" in p for p in problems), problems
+    _, problems = limited(tmp_path / "d", "Hero classes: Fighter, Netrunner\n")
+    assert any("Netrunner" in p for p in problems), problems
+    _, problems = limited(tmp_path / "e", "Hero classes: Hunter, Monk\n")
+    assert any("Monk is listed as Not in this world" in p for p in problems), problems
+
+
+def test_building_a_hero_offers_only_what_heroes_can_be_but_a_partner_anything(tmp_path):
+    world, problems = limited(tmp_path, "Hero classes: Fighter, Rogue, Hunter\nHero species: Marcher\n")
+    assert problems == []
+    naming.use(world.as_saved())
+    try:
+        classes, _ = offered(creation._class, "hero")
+        assert sorted(classes) == ["Cutpurse", "Hunter", "Sellsword"], classes
+        c, went = offered(creation._species, "hero")
+        assert went is None and c["species"] == "human"  # (only human: nothing to ask)
+        partner_classes, _ = offered(creation._class, "partner")
+        assert "Scholar" in partner_classes or "More ▶" in partner_classes
+        species, _ = offered(creation._species, "partner")
+        assert len(species) > 1
+    finally:
+        naming.use(None)
+
+
+def test_the_gm_is_told_the_limits(tmp_path):
+    world, _ = limited(tmp_path, "Hero classes: Fighter, Rogue, Hunter\nHero species: Marcher\n")
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    worlds.begin(s, world)
+    text = worlds.gm_text(s)
+    assert "heroes can only be these (D&D names): classes fighter, rogue, ranger; species human" in text
