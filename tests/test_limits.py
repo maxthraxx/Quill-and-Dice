@@ -333,3 +333,35 @@ def test_a_setting_can_rename_skills(tmp_path):
     (folder / "heroes.md").write_text((folder / "heroes.md").read_text().replace("Arcana = ", "Hacking = "))
     _, problems = worlds.read(folder)
     assert any("skill called" in p for p in problems), problems
+
+
+def test_a_partner_background_has_its_own_name_and_question(tmp_path):
+    folder = tmp_path / "Trained Marches"
+    shutil.copytree(MARCHES, folder)
+    (folder / "world.md").write_text((folder / "world.md").read_text().replace(
+        "\n", "\nPartner: yes\nPartner background question: What was it made for?\n", 1))
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text().replace(
+        "## Backgrounds", "## Partner backgrounds\n- Soldier = Guard training: made to protect.\n\n## Backgrounds", 1)
+        + PARTNERS)
+    world, problems = worlds.read(folder)
+    assert problems == [] and world.partner_backgrounds == {"soldier": ["Guard training", "made to protect."]}
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    worlds.begin(s, world)
+    try:
+        seen = []
+        creation._background({"who": "partner"}, lambda title, body, options: seen.append((body, options)), None)
+        assert seen[0][0].startswith("What was it made for?")
+        assert "Guard training: made to protect. Raises" in seen[0][0]
+        assert "Guard training" in seen[0][1]
+        creation._background({"who": "hero"}, lambda title, body, options: seen.append((body, options)), None)
+        assert "Guard training" not in seen[1][0] and "What was it made for?" not in seen[1][0]
+        from quill.character import build_character
+        mate = build_character("C", "human", "fighter", {"STR": 15, "DEX": 14, "CON": 13, "INT": 12, "WIS": 10,
+                                                         "CHA": 8}, background="soldier", who="partner")
+        mate.is_partner = True
+        assert mate.summary_line.endswith("· Guard training")
+        assert "- soldier = Guard training (made to protect)" in worlds.gm_text(s)
+        back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))
+        assert back.world["partner_backgrounds"]["soldier"][0] == "Guard training"
+    finally:
+        naming.use(None)

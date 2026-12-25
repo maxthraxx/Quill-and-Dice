@@ -253,6 +253,11 @@ def _world(saved) -> dict:
     w["hero_magic"] = saved.get("hero_magic") is not False
     asked = saved.get("background_question")
     w["background_question"] = asked[:120] if isinstance(asked, str) and asked.endswith("?") else ""
+    asked = saved.get("partner_question")
+    w["partner_question"] = asked[:120] if isinstance(asked, str) and asked.endswith("?") else ""
+    trained = saved.get("partner_backgrounds") if isinstance(saved.get("partner_backgrounds"), dict) else {}
+    w["partner_backgrounds"] = {k: [str(v[0])[:40], str(v[1])[:200]] for k, v in trained.items()
+                                if isinstance(k, str) and isinstance(v, list) and len(v) == 2}
     w["hacking"] = saved.get("hacking") is True
     w["guns"] = saved.get("guns") is True
     w["hackers"] = [h for h in saved.get("hackers") or [] if isinstance(h, str)] if isinstance(

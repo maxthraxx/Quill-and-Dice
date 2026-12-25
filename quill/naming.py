@@ -122,6 +122,18 @@ def model(species: str) -> str:
     return _MODELS.get(clean(species).split(" (")[0], ("", ""))[0]
 
 
+def background(name: str, partner: bool = False) -> str:
+    """A background as it's shown: a partner's own name for it here ("Stealth training"), or the world's."""
+    own = ((current() or {}).get("partner_backgrounds") or {}).get(clean(name)) if partner else None
+    from .rules import titled
+    return own[0] if own else titled(name)
+
+
+def background_note(name: str, partner: bool = False) -> str:
+    own = ((current() or {}).get("partner_backgrounds") or {}).get(clean(name)) if partner else None
+    return own[1] if own else note("background", name)
+
+
 def model_note(species: str) -> str:
     return _MODELS.get(clean(species).split(" (")[0], ("", ""))[1]
 

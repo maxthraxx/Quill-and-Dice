@@ -97,6 +97,8 @@ class World:
     partner_name: str = ""  # this world's word for a partner ("Partner name: DigiDaemon"): "" keeps "partner"
     hero_magic: bool = True  # "Hero magic: no": heroes get no spells from a background (Magic Initiate: Skilled)
     background_question: str = ""  # "Background question: What did you do before...?": "" keeps the usual one
+    partner_question: str = ""  # "Partner background question: What was it trained to do?": the same, for a partner
+    partner_backgrounds: dict = field(default_factory=dict)  # background -> [a partner's name for it, a note]
     partners: list[Hero] = field(default_factory=list)  # ready-made ones
     hacking: bool = False  # hacking is a rule here ("Hacking: yes"): the hacking kit, systems, upgrades
     hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
@@ -115,6 +117,8 @@ class World:
                 "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
                 "partner": self.partner, "partner_name": self.partner_name, "hacking": self.hacking,
                 "hero_magic": self.hero_magic, "background_question": self.background_question,
+                "partner_question": self.partner_question,
+                "partner_backgrounds": {k: list(v) for k, v in self.partner_backgrounds.items()},
                 "hackers": list(self.hackers), "guns": self.guns,
                 "only": {who: {k: list(v) for k, v in kinds.items()} for who, kinds in self.only.items()},
                 "models": {k: list(v) for k, v in self.models.items()}}
@@ -352,6 +356,32 @@ def _models(body: list[str], where: str, world: World, problems: list[str]) -> N
                 world.models[sp] = [new, _plain(note)[:NOTE_MAX]]
 
 
+def _partner_backgrounds(body: list[str], where: str, world: World, problems: list[str]) -> None:
+    """"- Criminal = Stealth training: made to slip in unseen": a partner's name for a background (a hero keeps the
+    world's usual one: a program never had a job before)."""
+    for line in body:
+        item = _item(line)
+        if item is None or "=" not in item:
+            continue
+        old, _, rest = item.partition("=")
+        new, _, note = rest.partition(":")
+        old, new = _plain(old).strip(" ."), _plain(new).strip(" .")
+        real = naming.clean(old)
+        for r in world.renames:  # (the world's name, or the D&D one)
+            if r.kind == "background" and naming.clean(r.new) == real:
+                real = r.old
+        found = known("background", real)
+        if not found:
+            problems.append(_unknown("background", old, where))
+        elif not new or len(new) > NAME_MAX:
+            problems.append(f"{where}: \"{old}\" needs a name after the = (at most {NAME_MAX} letters).")
+        elif not world.partner:
+            problems.append(f"{where}: but world.md doesn't say \"Partner: yes\".")
+            return
+        else:
+            world.partner_backgrounds[found[0]] = [new, _plain(note)[:NOTE_MAX]]
+
+
 def _hero(name: str, body: list[str], world: World, problems: list[str], partner: bool = False) -> Hero | None:
     """"### Mara Vell" with "Hunter, Marcher, Gravedigger (she/her)", "Abilities: STR 12, ..." and a backstory."""
     where = f"heroes.md, {name}"
@@ -394,6 +424,8 @@ def _hero(name: str, body: list[str], world: World, problems: list[str], partner
                 real = r.old
         if partner and kind == "species":  # (a partner's model: "Security model")
             real = next((sp for sp, (n, _) in world.models.items() if naming.clean(n) == real), real)
+        if partner and kind == "background":  # (a partner's own name for it: "Stealth training")
+            real = next((bg for bg, (n, _) in world.partner_backgrounds.items() if naming.clean(n) == real), real)
         found = known(kind, real)
         if not found:
             problems.append(_unknown(kind, part, where))
@@ -506,6 +538,8 @@ def _heroes(text: str, world: World, problems: list[str]) -> None:
             _renames(kind, body, f"heroes.md, {heading}", world, problems)
         elif low in ("partner models", "models"):
             _models(body, f"heroes.md, {heading}", world, problems)
+        elif low == "partner backgrounds":
+            _partner_backgrounds(body, f"heroes.md, {heading}", world, problems)
         elif low in ("ready-made heroes", "ready made heroes", "heroes", "ready-made partners", "ready made partners",
                      "partners"):
             into = world.partners if "partner" in low else world.heroes
@@ -657,15 +691,17 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
             continue
         m = re.match(r"\s*(partners?|hacking|guns|hero magic)\s*[:=]\s*(yes|no|true|false)\b", _plain(line),
                      re.IGNORECASE)
-        question = re.match(r"\s*background question\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
+        question = re.match(r"\s*(partner\s+)?background question\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         trained = re.match(r"\s*trained in hacking\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         starting = re.match(r"\s*starting gear\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         called = re.match(r"\s*partner name\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         if question:
-            asked = question.group(1).strip()
+            asked = question.group(2).strip()
             if len(asked) > QUESTION_MAX or not asked.endswith("?"):
                 problems.append(f"world.md: \"Background question: {asked[:40]}\" should be a question (ending in ?) "
                                 f"of at most {QUESTION_MAX} letters.")
+            elif question.group(1):
+                world.partner_question = asked
             else:
                 world.background_question = asked
         elif called:
@@ -812,7 +848,9 @@ Rifle. Each holds a few shots, and reloading is a Bonus Action. The old Pistol a
 (Add a line "Hero magic: no" for a world where heroes can't cast spells: a background that would give a hero
 Magic Initiate (a few spells) gives them Skilled instead (three more skills). Partners keep it. And a line like
 "Background question: What did you do before you joined the watch?" changes what building a hero asks when
-they pick a background.)
+they pick a background; "Partner background question: ..." does the same for a partner. A "## Partner
+backgrounds" section in heroes.md, with lines like "- Soldier = Guard training: made to protect", gives a
+partner's background its own name.)
 
 (Add lines like "Hero classes: Fighter, Rogue, Monk, Barbarian" and "Hero species: Human" and heroes here can
 only be those (in this world's names or D&D's); "Partner classes:" and "Partner species:" lines do the same for
@@ -945,6 +983,12 @@ def gm_text(state: GameState) -> str:
         lines += ["", ("Partners here are models, each a D&D species (a hero is only ever the species' own name): the "
                        "D&D species, then the model, which plays exactly like it:")]
         lines += [f"- {sp} = {name}" + (f" ({note})" if note else "") for sp, (name, note) in models.items()]
+    trained = w.get("partner_backgrounds", {})
+    if trained:
+        lines += ["", ("A partner's background has its own name here (what it was made for: a program never had a "
+                       "job before); a hero's keeps the usual one:")]
+        lines += [f"- {bg} = {name}" + (f" ({note.rstrip('.')})" if note else "")
+                  for bg, (name, note) in trained.items()]
     removed = w.get("removed", {})
     if removed:
         lines += ["", "Not in this world (never use them; the app refuses them):"]

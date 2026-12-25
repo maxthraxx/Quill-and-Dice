@@ -249,15 +249,20 @@ def _lineage(ask: Ask, sp: str, model: str = "") -> str | None | bool:
 
 def _background(c: dict, ask: Ask, _name: AskName) -> bool:
     order = [bg for bg in O.BACKGROUNDS if not naming.gone("background", bg)]
+    partner = c.get("who") == "partner"
+    world = naming.current() or {}
     lines = []
     for i, bg in enumerate(order, 1):
         b = O.BACKGROUNDS[bg]
         skills = ", ".join(map(titled, b["skills"]))
-        lines.append(f"{i}. {titled(bg)}: raises {'/'.join(b['abilities'])}; skills {skills}; "
+        own = ((world.get("partner_backgrounds") or {}).get(bg) or ["", ""])[1] if partner else ""
+        lines.append(f"{i}. {naming.background(bg, partner)}: " + (f"{own.rstrip('.')}. Raises " if own else "raises ")
+                     + f"{'/'.join(b['abilities'])}; skills {skills}; "
                      f"feat {titled(origin_feat(bg, c.get('who', 'hero')))}")
-    asked = (naming.current() or {}).get("background_question") or "What did you do before adventuring?"
+    asked = (world.get("partner_question") if partner else "") or world.get("background_question") \
+        or "What did you do before adventuring?"
     i = _pick(ask, "📜 Background", asked + "\n\n" + "\n\n".join(lines),
-              [titled(bg) for bg in order])
+              [naming.background(bg, partner) for bg in order])
     if i is None:
         return False
     c["background"] = order[i]
@@ -311,7 +316,7 @@ def _bonus(c: dict, ask: Ask, _name: AskName) -> bool:
     now = c["abilities"]
     labels = [", ".join(f"+{n} {ab} ({now[ab]}→{min(20, now[ab] + n)})" for ab, n in o.items())
               + (" (recommended)" if k == best else "") for k, o in enumerate(options)]
-    i = _pick(ask, f"📈 {titled(c['background'])} ability boost",
+    i = _pick(ask, f"📈 {naming.background(c['background'], c.get('who') == 'partner')} ability boost",
               f"Your background raises {', '.join(abs3)}: +2 to one and +1 to another, or +1 to all three.", labels)
     if i is None:
         return False

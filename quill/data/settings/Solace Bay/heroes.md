@@ -40,6 +40,13 @@ Each class picks one of these at level 3: only the name changes.
 - Sage = Engineer: knows how systems work, inside out.
 - Soldier = Ex-military
 
+## Partner backgrounds
+A DigiDaemon never had a job before: its background is what it was trained to do. Each plays exactly the same.
+- Acolyte = Care training: made to look after its human.
+- Criminal = Stealth training: made to slip in and out of places unseen.
+- Sage = Systems training: made to understand and fix code.
+- Soldier = Security training: made to guard and fight.
+
 ## Partner models
 - Human = Standard model: an all-rounder.
 - Dwarf = Security model: tough, sees in the dark, shrugs off viruses.

@@ -10,6 +10,7 @@ Hero classes: Fighter, Rogue, Monk, Barbarian
 Hero species: Human
 Hero magic: no
 Background question: What did you do before you became an investigator?
+Partner background question: What was it trained to do?
 Starting gear: Hacking Kit
 
 ## The world

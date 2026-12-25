@@ -805,7 +805,7 @@ class Character:
         who = self.species_shown
         sub = (f" ({naming.shown(C.SUBCLASSES.get(self.subclass, self.subclass))})" if self.subclass and self.level >= 3
                else "")
-        bg = f" · {rules.titled(self.background)}" if self.background else ""
+        bg = f" · {naming.background(self.background, self.is_partner)}" if self.background else ""
         return f"{who} {rules.titled(self.cls)} {self.level}{sub}{bg}"
 
     @property
