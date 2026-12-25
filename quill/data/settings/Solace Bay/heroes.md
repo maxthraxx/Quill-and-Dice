@@ -3,8 +3,12 @@
 # Old DnD name = New name for this world
 
 ## Classes
-Humans are only fighters, rogues, monks and barbarians: there's no magic. Partners can be any class: their
-spells are programs.
+Humans are only Bodyguards, Infiltrators, Martial Artists and Bruisers: there's no magic. DigiDaemons can be
+any class: their spells are programs.
+- Fighter = Bodyguard: good with any weapon and armour, tough and simple to play.
+- Rogue = Infiltrator: sneaks in, picks locks, and hits hard when nobody's looking.
+- Monk = Martial Artist: fast, hard to hit, fights with fists and feet.
+- Barbarian = Bruiser: tough, goes into a rage, and shrugs off blows.
 - Wizard = Hacker: writes programs and breaks into systems.
 - Cleric = Medic: repairs code and looks after their human through the med-band.
 - Sorcerer = Glitch: programs that come out of their own code, not learned.
