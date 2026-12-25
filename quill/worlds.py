@@ -91,6 +91,7 @@ class World:
     lineages: dict[str, list[str]] = field(default_factory=dict)  # species -> the only lineages in this world
     heroes: list[Hero] = field(default_factory=list)
     partner: bool = False  # every hero here has a partner, a second hero made with them ("Partner: yes")
+    partner_name: str = ""  # this world's word for a partner ("Partner name: DigiDaemon"): "" keeps "partner"
     partners: list[Hero] = field(default_factory=list)  # ready-made ones
     hacking: bool = False  # hacking is a rule here ("Hacking: yes"): the hacking kit, systems, upgrades
     hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
@@ -107,7 +108,8 @@ class World:
                             for r in self.renames],
                 "removed": {k: list(v) for k, v in self.removed.items() if v},
                 "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
-                "partner": self.partner, "hacking": self.hacking, "hackers": list(self.hackers), "guns": self.guns,
+                "partner": self.partner, "partner_name": self.partner_name, "hacking": self.hacking,
+                "hackers": list(self.hackers), "guns": self.guns,
                 "only": {who: {k: list(v) for k, v in kinds.items()} for who, kinds in self.only.items()},
                 "models": {k: list(v) for k, v in self.models.items()}}
 
@@ -637,7 +639,15 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
         m = re.match(r"\s*(partners?|hacking|guns)\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
         trained = re.match(r"\s*trained in hacking\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
         starting = re.match(r"\s*starting gear\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
-        if starting:
+        called = re.match(r"\s*partner name\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
+        if called:
+            word = called.group(1).strip(" .")
+            if not re.fullmatch(r"[A-Za-z][A-Za-z'-]{1,23}", word):
+                problems.append(f"world.md: \"Partner name: {word[:30]}\" should be one word, like \"Partner "
+                                "name: Familiar\" (letters only).")
+            else:
+                world.partner_name = word
+        elif starting:
             gear = starting.group(1)
         elif m and m.group(1).lower() == "hacking":
             world.hacking = m.group(2).lower() in ("yes", "true")
@@ -756,7 +766,8 @@ GM as it is (The world, Tone, Places, Factions...).
 
 (Add a line "Partner: yes" under the title, and every hero in this world has a partner: a second hero you make
 with them, who levels up with them and that you play too. When a partner drops to 0 HP they're only knocked
-out, never gone for good.)
+out, never gone for good. A line like "Partner name: Familiar" gives them this world's own word: the game
+says Familiar everywhere it would say partner.)
 
 (Add a line "Hacking: yes" under the title for a world with computers: hacking needs a Hacking Kit, and is an
 Intelligence check. Then a line like "Trained in hacking: Wizard, Rogue, Sage" says which classes and
@@ -906,6 +917,12 @@ def gm_text(state: GameState) -> str:
                        "the old pistol and musket). Each modern gun holds a few shots, then the player reloads with a "
                        "Bonus Action (the app counts the shots). An enemy you make up can carry one too (custom "
                        "gun): its shots are counted the same way.")]
+    if w.get("partner_name") and w.get("partner"):
+        word = w["partner_name"]
+        lines += ["", (f"Here partners are called {word}s: people say {word} where you'd say partner (\"my "
+                       f"{word}\", \"her {word}\"), and the game's screens do too. The app shows the word partner "
+                       f"as {word} in everything you write, so never use partner for a person (say husband, wife, "
+                       "colleague): it would come out as " + word + ".")]
     from .backup import gm_text as backup_text
     from .duel import gm_text as duel_text
     from .hacking import gm_text as hacking_text

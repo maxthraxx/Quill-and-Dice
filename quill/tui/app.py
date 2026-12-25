@@ -135,7 +135,8 @@ class CharacterSheet(VerticalScroll):
     def compose(self) -> ComposeResult:
         c = self.state.character
         partnered = self.state.partner is not None  # (the other one of the pair, whichever this is)
-        self.border_title = ("Partner" if self.state.acting == "partner" else "Hero") if partnered else "Character"
+        self.border_title = ((naming.partners_named("Partner") if self.state.acting == "partner" else "Hero")
+                             if partnered else "Character")
         self.border_subtitle = "F3 flips" if partnered and not self.state.encounter else ""  # (a fight: each turn's)
         yield Static(f"[b]{escape(c.name)}[/b]", classes="char-name")
         if c.pronouns:
@@ -310,7 +311,7 @@ class SidePanel(VerticalScroll):
 
         other = s.partner  # (the one whose sheet isn't showing: the partner, or the hero while acting as the partner)
         if other and not enc:
-            yield Static("PARTNER" if s.acting == "hero" else "HERO", classes="section-title")
+            yield Static(naming.partners_named("PARTNER") if s.acting == "hero" else "HERO", classes="section-title")
             hp = f"{other.hp}/{other.hp_max} HP" if other.hp > 0 else "[#f7768e]knocked out[/]"
             yield Static(f"🤝 [#9ece6a]{escape(_short(other.name, 18))}[/] {hp} [dim]· F3 to play them[/dim]",
                          classes="row")
@@ -525,6 +526,8 @@ class ChoicePrompt(ModalScreen[int]):
 
     def __init__(self, title: str, body: str, options: list[str], escape: bool = True):
         super().__init__()
+        title, body = naming.in_text(title), naming.in_text(body)  # (in a setting, its names, its word for partners)
+        options = [naming.in_text(o) for o in options]
         self.title_text, self.body, self.options, self.escape = title, body, options, escape
 
     def compose(self) -> ComposeResult:
@@ -575,7 +578,7 @@ class NamePrompt(ModalScreen[str | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="choice"):
-            yield Static(f"[b #e0af68]Name your {escape(self.what)}[/]")
+            yield Static(f"[b #e0af68]Name your {escape(naming.partners_named(self.what))}[/]")
             yield Input(value=self.default[:rules.NAME_MAX], id="name", max_length=rules.NAME_MAX)
             yield Static("[dim]Enter to start the adventure · Esc to go back[/dim]")
 
@@ -932,6 +935,14 @@ class DungeonApp(App):
         ("ctrl+q", "quit", "Quit"),
     ]
 
+    def _name_partner_key(self) -> None:
+        """F3's label in the footer: this world's word for a partner ("DigiDaemon")."""
+        import dataclasses
+        word = naming.partner_word()
+        keys = self._bindings.key_to_bindings
+        keys["f3"] = [dataclasses.replace(b, description=word[:1].upper() + word[1:]) if b.action == "partner" else b
+                      for b in keys.get("f3", [])]
+
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         """In a browser tab there's no Quit (the footer leaves it out): Ctrl+Q quits the whole browser on Linux, and
         closing the tab stops the game anyway."""
@@ -1159,7 +1170,7 @@ class DungeonApp(App):
                 self._pick_partner(state)
                 return
             if chosen.lower() == state.character.name.lower():
-                self.notify("Your partner needs a name of their own.", severity="warning")
+                self.notify(naming.partners_named("Your partner needs a name of their own."), severity="warning")
                 self._name_partner(state, ready, chosen)
                 return
 
@@ -2205,6 +2216,7 @@ class DungeonApp(App):
         self.query_one(SidePanel).refresh(recompose=True)
         s = self.state
         if s.partner is not None:  # (F3 comes and goes as fights start and end)
+            self._name_partner_key()
             self.refresh_bindings()
         if self.gm.online:
             cost = self.gm.cost()

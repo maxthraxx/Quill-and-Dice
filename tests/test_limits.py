@@ -227,3 +227,28 @@ def test_a_partner_models_traits_are_told_as_a_machines():
         assert "Burst type (Lightning)" in text and "wings" not in text and "ancestry" not in text
     finally:
         naming.use(None)
+
+
+def test_a_world_can_have_its_own_word_for_partners(tmp_path):
+    from quill import commands
+    from quill.dice import Dice
+    world, problems = limited(tmp_path, "Partner name: Familiar\n")
+    assert problems == [] and world.partner_name == "Familiar"
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    s.partner = worlds.make_hero(world.partners[0])
+    worlds.begin(s, world)
+    try:
+        assert naming.in_text("Choose your partner. PARTNER. Partners help.") == \
+            "Choose your Familiar. FAMILIAR. Familiars help."
+        assert naming.in_text("F3 or /partner flips back; for_partner true") == "F3 or /partner flips back; " \
+                                                                                 "for_partner true"
+        commands.handle(s, Dice(), "/familiar")  # (the world's word works as the command too)
+        assert s.acting == "partner"
+        assert "Here partners are called Familiars" in worlds.gm_text(s)
+        back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))
+        assert back.world["partner_name"] == "Familiar"
+    finally:
+        naming.use(None)
+    assert naming.in_text("your partner") == "your partner"  # (a world without one: unchanged)
+    _, problems = limited(tmp_path / "b", "Partner name: two words\n")
+    assert any("should be one word" in p for p in problems), problems

@@ -47,6 +47,7 @@ def use(world: dict | None) -> None:
     for kind, names in (world or {}).get("removed", {}).items():
         _GONE[kind] = set(names)
     _MONEY.update((world or {}).get("money", {}))
+    _PARTNER[0] = str((world or {}).get("partner_name") or "")
     _LINEAGES.update((world or {}).get("lineages", {}))
     for sp, (name, note) in ((world or {}).get("models") or {}).items():
         _MODELS[sp] = (name, note)
@@ -147,6 +148,26 @@ def _title(name: str) -> str:
     return " ".join(w if i and w in small else w[:1].upper() + w[1:] for i, w in enumerate(name.split(" ")))
 
 
+_PARTNER = [""]  # this world's word for a partner ("DigiDaemon"), or "": "partner"
+# The word "partner" in the game's text (not a command, /partner, or a name like for_partner).
+_PARTNER_WORD = re.compile(r"(?<![/\w])(partner|Partner|PARTNER)(s?)(?!\w)")
+
+
+def partner_word(plural: bool = False) -> str:
+    """This world's word for a partner ("DigiDaemon"), or "partner"."""
+    word = _PARTNER[0] or "partner"
+    return word + ("s" if plural else "")
+
+
+def partners_named(text: str) -> str:
+    """Text with "partner" in this world's word ("Choose your partner" -> "Choose your DigiDaemon")."""
+    word = _PARTNER[0]
+    if not word:
+        return text
+    return _PARTNER_WORD.sub(lambda m: (word.upper() if m.group(1).isupper() else word[:1].upper() + word[1:]
+                                        if m.group(1)[0].isupper() else word) + m.group(2), text)
+
+
 def in_text(text: str) -> str:
     """The game's own text in the world's names: renamed names of two words or more ("Hunter's Mark is always
     prepared" -> "Mark the Quarry is always prepared"), and coins. One-word names are left, since "Light" or
@@ -154,7 +175,7 @@ def in_text(text: str) -> str:
     pattern = _IN_TEXT[0]
     if pattern:
         text = pattern.sub(lambda m: _SHOWN[clean(m.group(1))], text)
-    return money(text)
+    return partners_named(money(text))
 
 
 def money(text: str) -> str:

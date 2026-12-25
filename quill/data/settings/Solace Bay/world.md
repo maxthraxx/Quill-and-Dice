@@ -1,6 +1,8 @@
 # Solace Bay
-A bright, clean city where everyone has an AI partner and crime keeps going down. Shiny on top, rotten underneath.
+A bright, clean city where everyone has a DigiDaemon, an AI partner, and crime keeps going down. Shiny on top, rotten
+underneath.
 Partner: yes
+Partner name: DigiDaemon
 Hacking: yes
 Guns: yes
 Trained in hacking: Wizard, Rogue, Sage
@@ -12,10 +14,10 @@ Starting gear: Hacking Kit
 Solace Bay is a fresh city on the coast: glass towers, clean streets, quiet trains, parks that water themselves.
 Crime keeps going down, year after year, and most people think that's simply what a good city looks like.
 
-Everyone has a partner: an AI that lives in their handheld (a phone, a wristband, a pair of glasses) and helps
-with everything, from ordering food to opening doors. Every partner is made by one company, Everkind. Everkind
-also runs the city's health care: everyone wears an Everkind med-band, a wristband that watches their heart,
-blood and sleep. So Everkind knows people from the inside.
+Everyone has a DigiDaemon: an AI partner that lives in their handheld (a phone, a wristband, a pair of glasses)
+and helps with everything, from ordering food to opening doors. DigiDaemon is the product name: every one is made
+by one company, Everkind. Everkind also runs the city's health care: everyone wears an Everkind med-band, a
+wristband that watches their heart, blood and sleep. So Everkind knows people from the inside.
 
 The money is credits, as it always was. Everkind runs the system behind it now, but left the old name, so it
 doesn't look that way. Hardly any humans work in shops or kitchens any more: partners and machines do it.

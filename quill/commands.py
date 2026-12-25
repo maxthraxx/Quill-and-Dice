@@ -287,6 +287,8 @@ def handle(state: GameState, dice: Dice, line: str) -> Outcome:
     cmd = cmd.lower()
     arg = arg.strip()
     name = ALIASES.get(cmd, cmd)
+    if name == naming.partner_word().lower() and name not in COMMANDS:  # (/digidaemon, in a world that says so)
+        name = "partner"
     fn = COMMANDS.get(name)
     if not fn:
         return Outcome([error(f"Unknown command /{cmd}. Type /help.")])

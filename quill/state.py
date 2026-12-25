@@ -219,6 +219,8 @@ def _world(saved) -> dict:
     w["lineages"] = {k: [x for x in v if isinstance(x, str)] for k, v in lineages.items()
                      if isinstance(k, str) and isinstance(v, list)}
     w["partner"] = saved.get("partner") is True
+    called = saved.get("partner_name")
+    w["partner_name"] = called if isinstance(called, str) and re.fullmatch(r"[A-Za-z][A-Za-z'-]{1,23}", called) else ""
     w["hacking"] = saved.get("hacking") is True
     w["guns"] = saved.get("guns") is True
     w["hackers"] = [h for h in saved.get("hackers") or [] if isinstance(h, str)] if isinstance(
