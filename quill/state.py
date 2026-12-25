@@ -270,6 +270,14 @@ class GameState:
             return
         self.character, self.partner = self.partner, self.character
         self.acting = who
+        if self.encounter:  # (and in a fight, their turn's actions, reactions, cover...)
+            self.encounter.swap_heroes()
+
+    def follow_turn(self) -> None:
+        """In a fight, act as whoever's turn it is: the partner on theirs, the hero otherwise."""
+        enc = self.encounter
+        if enc and enc.combatants:
+            self.act_as("partner" if enc.current().id == "partner" else "hero")
 
     @contextlib.contextmanager
     def acting_as(self, who: str):
@@ -305,17 +313,20 @@ class GameState:
         del self.log[:-LOG_LIMIT]
 
     def fight_budget(self) -> tuple[tuple[int, int, int], str]:
-        """The party's 2024 XP budget (Low, Moderate, High) and who's counted. Companions count as half a hero."""
+        """The party's 2024 XP budget (Low, Moderate, High) and who's counted. Companions count as half a hero, and a
+        partner as a whole one."""
         from . import rules
         helpers = [c for c in self.companions if not c.down]
-        who = f"level {self.character.level} hero" + (f" + {len(helpers)} companion{'s' if len(helpers) > 1 else ''}"
-                                                       if helpers else "")
-        return rules.xp_budget(self.character.level, 1 + 0.5 * len(helpers)), who
+        partner = 1 if self.the_partner and self.the_partner.hp > 0 else 0
+        who = (f"level {self.hero.level} hero" + (" + partner" if partner else "")
+               + (f" + {len(helpers)} companion{'s' if len(helpers) > 1 else ''}" if helpers else ""))
+        return rules.xp_budget(self.hero.level, 1 + partner + 0.5 * len(helpers)), who
 
     def enemy_limit(self) -> int:
         """The most enemies that can fight at once: 6 against a hero alone, 3 more for each companion who can
         still fight, never more than 12. A crowd is deadlier than its XP suggests against a small party."""
-        return min(6 + 3 * sum(1 for c in self.companions if not c.down), 12)
+        partner = 3 if self.the_partner and self.the_partner.hp > 0 else 0  # (a partner: like a companion, or more)
+        return min(6 + partner + 3 * sum(1 for c in self.companions if not c.down), 12)
 
     def spell_time_left(self) -> str:
         """How long the concentration spell has left, e.g. '7 rounds left' or '42 minutes left'."""
@@ -411,9 +422,13 @@ class GameState:
                 bits = [e.health_word()] + ([where] + cover + e.conditions + stuck if e.active else [])
                 return f"{e.name} ({', '.join(bits)})"
             foes = "; ".join(foe(e) for e in enc.enemies())
+            if enc.is_player_turn and enc.partner():  # (the hero and their partner take turns of their own)
+                turn = f"{self.character.name}'s turn ({'the partner' if self.acting == 'partner' else 'the hero'}): "
+            else:
+                turn = ""
             if enc.is_player_turn:
                 act = "free" if not enc.action_used else (f"{enc.attacks_left} attack left" if enc.attacks_left else "used")
-                turn = (f"player's turn (action {act}, bonus {'used' if enc.bonus_used else 'free'}, "
+                turn += (f"player's turn (action {act}, bonus {'used' if enc.bonus_used else 'free'}, "
                         f"move {'free' if enc.moves_left > 0 else 'used'}"
                         + (", disengaged" if enc.disengaged else "") + ")")
             elif enc.playing:
@@ -463,10 +478,15 @@ class GameState:
 
     # ── Persistence ─────────────────────────────────────────────────────────
     def to_dict(self) -> dict:
+        acting = self.acting
+        with self.acting_as("hero"):  # (saved the right way round: the hero, their fight, then the partner)
+            return self._as_dict(acting)
+
+    def _as_dict(self, acting: str) -> dict:
         return {
             "version": 1,
-            "character": self.hero.to_dict(),
-            "partner": self.the_partner.to_dict() if self.the_partner else None, "acting": self.acting,
+            "character": self.character.to_dict(),
+            "partner": self.partner.to_dict() if self.partner else None, "acting": acting,
             "encounter": self.encounter.to_dict() if self.encounter else None,
             "quests": [asdict(q) for q in self.quests],
             "npcs": [asdict(n) for n in self.npcs],
@@ -538,7 +558,7 @@ class GameState:
             spellbook.add_species_spells(st.partner)
             with st.acting_as("partner"):
                 st._sanitize(sheet_only=True)
-            if d.get("acting") == "partner" and not st.encounter:
+            if d.get("acting") == "partner":
                 st.act_as("partner")
         return st
 
@@ -615,7 +635,8 @@ class GameState:
         from .data import monsters as M
         enc = self.encounter
         players = [c for c in enc.combatants if c.is_player]
-        if len(players) != 1 or not enc.combatants:
+        if [c.id for c in players if c.id != "partner"] != ["player"] or (len(players) > 1 and not self.partner) \
+                or not enc.combatants:
             self.encounter = None  # not a fight the game can carry on
             return
         companions = {c.name: c for c in self.companions}

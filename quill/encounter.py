@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import MISSING, asdict, dataclass, field, fields
 
 
 @dataclass
@@ -156,9 +156,24 @@ class Encounter:
     ally_acted: bool = False  # ...and whether they've done anything yet (Ready takes the whole action)
     hit_hero: str = ""  # the monster that last attacked the hero (a companion told to guard them goes for it)
     quest: str = ""  # the quest this fight is part of (the GM's call): its diary gets how the fight ended
+    # With a partner (a second hero): the turn-by-turn fields above that are one hero's (HERO_FIELDS), kept here
+    # for whichever of the two isn't acting, and swapped in when they act (GameState.act_as).
+    other: dict = field(default_factory=dict)
+
+    def swap_heroes(self) -> None:
+        """The hero and the partner change places: each one's actions, reactions, cover, breath... are their own."""
+        defaults = _defaults()
+        for name in HERO_FIELDS:
+            mine = getattr(self, name)
+            setattr(self, name, self.other.get(name, defaults[name]))
+            self.other[name] = mine
 
     def current(self) -> Combatant:
         return self.combatants[self.turn]
+
+    def partner(self) -> Combatant | None:
+        """The hero's partner in this fight (a second hero, id "partner"), if they're in it."""
+        return self.get("partner")
 
     @property
     def is_player_turn(self) -> bool:
@@ -218,6 +233,30 @@ class Encounter:
     @classmethod
     def from_dict(cls, d: dict) -> Encounter:
         from .fit import fit, fit_each  # (checks a hand-edited save's types)
+        other = d.get("other") if isinstance(d.get("other"), dict) else {}
         d = fit(cls, d)
         d["combatants"] = fit_each(Combatant, d.get("combatants", []))
+        theirs = fit(cls, {k: v for k, v in other.items() if k in HERO_FIELDS})  # (the partner's turn: same checks)
+        d["other"] = {k: theirs[k] for k in HERO_FIELDS if k in theirs and k in other}
         return cls(**d)
+
+
+# The turn-by-turn fields of the Encounter that belong to one hero (the hero, or their partner): everything else
+# (the turn order, the round, the water) is the fight's.
+HERO_FIELDS = ("action_used", "bonus_used", "attacks_left", "last_target", "moves_left", "breath", "drowned",
+               "disengaged", "tactical_shift", "reaction_used", "attack_action", "main_weapon", "light_attacked",
+               "extra_attack_used", "slot_spell_cast", "extra_actions", "haste_action", "moved", "stepped",
+               "dodging", "sworn", "defender_ac", "dancing", "scintillating", "hurt_since_turn", "player_cover",
+               "reckless", "exposed", "off_balance", "marked_by", "swallowed_by", "rage_fed", "spare", "smite_with",
+               "smite", "steady_aim", "still", "player_turns", "once", "thrown", "ammo_used")
+
+
+def _defaults() -> dict:
+    """A new fight's value of each field (for a partner's, before their first turn)."""
+    out = {}
+    for f in fields(Encounter):
+        if f.default is not MISSING:
+            out[f.name] = f.default
+        elif f.default_factory is not MISSING:
+            out[f.name] = f.default_factory()
+    return out

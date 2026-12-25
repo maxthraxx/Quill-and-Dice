@@ -626,11 +626,14 @@ def _dispatch(state: GameState, dice: Dice, name: str, args: dict) -> tuple[str,
     if problem:
         return f"error: {problem}", [error(f"GM tool {name} failed: {problem}")]
     args = unbracketed(args)  # (names, titles, items and places end up on screen: never as markup)
-    who = "partner" if args.pop("for_partner", False) and state.the_partner and not state.encounter else "hero"
+    enc = state.encounter
+    turn = "partner" if enc and enc.combatants and enc.current().id == "partner" else "hero"
+    said = args.pop("for_partner", None)
+    who = turn if said is None or not state.the_partner else "partner" if said else "hero"
     if args.get("who") and state.the_partner and name == "request_roll" and _the_partner(state, args["who"]):
         who = "partner"  # (the partner rolls: asked of them like the hero)
     was = state.acting
-    state.act_as(who)  # (the GM's tools are the hero's, unless one says it's for the partner)
+    state.act_as(who)  # (the GM's tools are the hero's, or the partner's on their turn or when it says for_partner)
     noted = journal.start(state, dice, "tool", [name, args])
     try:
         events = fn(state, dice, args)
@@ -641,7 +644,10 @@ def _dispatch(state: GameState, dice: Dice, name: str, args: dict) -> tuple[str,
     finally:
         if noted:
             journal.finish()
-        state.act_as(was if not state.encounter else "hero")  # (Stage A: in a fight the hero acts)
+        if state.encounter:  # (in a fight: whoever's turn it is now)
+            state.follow_turn()
+        else:
+            state.act_as(was)
     errs = [e for e in events if e.kind == "error"]
     if errs:
         return "error: " + "; ".join(_plain(e.text) for e in errs), events
@@ -1472,8 +1478,9 @@ FOR_PARTNER = ("damage_player", "heal_player", "set_condition", "change_inventor
 for _tool in TOOLS:
     if _tool["name"] in FOR_PARTNER:
         _tool["input_schema"]["properties"]["for_partner"] = {
-            "type": "boolean", "description": "Only in a game where the hero has a partner: true when this is for "
-                                              "the partner instead of the hero."}
+            "type": "boolean", "description": "Only in a game where the hero has a partner: true for the partner, "
+                                              "false for the hero. Left out, it's the hero's, or in a fight whoever's "
+                                              "turn it is."}
 _SCHEMAS = {t["name"]: t["input_schema"] for t in TOOLS}
 # Tools that act for the player: not while a roll the GM asked for is waiting (so no Bless before the save)
 _PLAYER_MOVES = {"player_attack", "player_cast", "end_player_turn", "move_player", "affect_enemy", "use_item",

@@ -133,7 +133,7 @@ class CharacterSheet(VerticalScroll):
         c = self.state.character
         partnered = self.state.partner is not None  # (the other one of the pair, whichever this is)
         self.border_title = ("Partner" if self.state.acting == "partner" else "Hero") if partnered else "Character"
-        self.border_subtitle = "F3 flips" if partnered else ""
+        self.border_subtitle = "F3 flips" if partnered and not self.state.encounter else ""  # (a fight: each turn's)
         yield Static(f"[b]{escape(c.name)}[/b]", classes="char-name")
         if c.pronouns:
             yield Static(escape(c.pronouns), classes="muted")
@@ -234,8 +234,10 @@ class SidePanel(VerticalScroll):
                                  classes="combatant")
                     continue
                 place += 1
-                if cb.is_player:
-                    yield Static(_combat_row(mark, escape(cb.name.split()[0]), _ordinal(place), f"{c.hp}/{c.hp_max}"),
+                if cb.is_player:  # (the hero, or their partner: each one's own HP)
+                    who = c if (cb.id == "partner") == (s.acting == "partner") else s.partner
+                    hp = f"{who.hp}/{who.hp_max}" if who and who.hp > 0 or cb.id == "player" else "knocked out"
+                    yield Static(_combat_row(mark, escape(cb.name.split()[0]), _ordinal(place), hp),
                                  classes="combatant player")
                 elif cb.ally:
                     hp = f"{cb.hp}/{cb.hp_max}" if cb.active else cb.status
@@ -268,7 +270,8 @@ class SidePanel(VerticalScroll):
                             said.append("  [dim]/end (F2) when they're done[/dim]")
                     yield Static("\n".join(said), classes="turn-cmds")
             if enc.is_player_turn:
-                yield Static("YOUR TURN", classes="section-title turn-title")
+                yield Static("YOUR TURN" if not enc.partner() else f"{escape(c.name.split()[0].upper())}'S TURN",
+                             classes="section-title turn-title")
                 yield Static("[dim]Say what you do, in your own words:[/dim]", classes="row")
                 options = dict(combat.turn_options(s))
                 if "Before attacking" in options:  # (free, so it's never shown as used)
@@ -906,8 +909,8 @@ class DungeonApp(App):
         closing the tab stops the game anyway."""
         if action == "quit" and browser.in_tab():
             return False
-        if action == "partner" and self.state.partner is None:  # (only in a game with a partner)
-            return False
+        if action == "partner" and (self.state.partner is None or self.state.encounter):  # (only in a game with a
+            return False  # partner, and not in a fight: there, whose turn it is decides)
         return super().check_action(action, parameters)
 
     def __init__(self, state: GameState | None = None, dice: Dice | None = None, gm: GameMaster | None = None,
@@ -996,7 +999,7 @@ class DungeonApp(App):
         log = self.query_one(StoryLog)
         log.remove_children()
         if not self.state.log:
-            self.state.add_log("system", f"[b]Welcome, {escape(self.state.character.name)}.[/b] Type [b #7aa2f7]/help[/] "
+            self.state.add_log("system", f"[b]Welcome, {escape(self.state.hero.name)}.[/b] Type [b #7aa2f7]/help[/] "
                                          "to see what you can do. Dice and rules are handled here on your computer.")
         for entry in self.state.log:
             log.add(entry["kind"], entry["text"])
@@ -2125,6 +2128,8 @@ class DungeonApp(App):
         self.query_one(CharacterSheet).refresh(recompose=True)
         self.query_one(SidePanel).refresh(recompose=True)
         s = self.state
+        if s.partner is not None:  # (F3 comes and goes as fights start and end)
+            self.refresh_bindings()
         if self.gm.online:
             cost = self.gm.cost()
             spend = ("" if cost is None else " · under 1¢" if 0 < cost < 0.005  # (not "$0.00", which reads as free)

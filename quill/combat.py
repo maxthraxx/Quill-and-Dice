@@ -82,6 +82,28 @@ def _dice_or(expr, default: str) -> str:
         return default
 
 
+def _partner_joins(state: GameState, dice: Dice, enc: Encounter, surprise: str) -> list[Event]:
+    """The hero's partner (a second hero) fights too, with their own initiative and turns, unless they're knocked
+    out. Each takes their own turns: the game acts as whoever's turn it is."""
+    partner = state.the_partner
+    if not partner or partner.hp <= 0:
+        return []
+    enc.other = {}  # (the partner's turn fields start fresh, like the hero's)
+    sources = [-1 if surprise == "player_surprised" else 0, 1 if "invisible" in partner.conditions else 0,
+               1 if partner.subclass == "champion" and partner.level >= 3 else 0,
+               1 if partner.cls == "barbarian" and partner.level >= 7 else 0,
+               1 if partner.item_adv("initiative") else 0, partner.armor_penalty("DEX")]
+    was, state.encounter = state.encounter, enc  # (act_as swaps the fight's fields: it needs the fight)
+    with state.acting_as("partner"):
+        partner.spell_swaps = 0
+        r, notes = d20_test(state, dice, partner.initiative_parts(), rules.combine(*sources), bless=False)
+    state.encounter = was
+    enc.combatants.append(Combatant(id="partner", name=partner.name, initiative=r.total, dex_mod=partner.initiative,
+                                    is_player=True))
+    return [Event("roll", with_notes(f"🎲 [b]{escape_markup(partner.name)}'s initiative[/b] · {r.detail()}", notes),
+                  f"{partner.name} (the partner) fights too, with their own turns")]
+
+
 def make_monster(kind: str, name: str, cid: str, custom: dict | None = None, base: dict | None = None) -> Combatant:
     if base:  # (a summoned creature's stat block, made for this casting)
         pass
@@ -209,6 +231,7 @@ def start_combat(state: GameState, dice: Dice, enemies: list[dict], surprise: st
                                         dex_mod=ch.initiative, is_player=True))
         surprised = " [dim](surprised!)[/dim]" if surprise == "player_surprised" else ""
         events.append(Event("roll", with_notes(f"🎲 [b]Initiative[/b] · {r.detail()}{surprised}", notes)))
+        events += _partner_joins(state, dice, enc, surprise)
         events += _uncanny_metabolism(state, dice)
         if enc.underwater:
             events += _dive(state, enc)
@@ -284,8 +307,11 @@ def end_combat(state: GameState, outcome: str = "victory", award_xp: bool = True
     enc = state.encounter
     if not enc:
         return []
+    partner_done = _partner_fight_over(state, outcome) if state.the_partner else []
+    state.act_as("hero")  # (the rest of the fight's end is the hero's: the partner's is done)
     ch = state.character
-    aftermath: list[Event] = free_swallowed(state, "You struggle free of the creature that swallowed you.")
+    aftermath: list[Event] = partner_done + free_swallowed(state, "You struggle free of the creature that swallowed "
+                                                                  "you.")
     aftermath += _breathe_again(state)  # (once the fight's over they can get to air)
     if "burning" in ch.conditions:  # (with no one to fight, they put the fire out)
         aftermath += actions.set_condition(state, "burning", False)
@@ -379,7 +405,7 @@ def end_combat(state: GameState, outcome: str = "victory", award_xp: bool = True
     q = state.quest_for(enc.quest)
     if q and enc.enemies():
         q.add_note(state.day, fight_story(state, enc, outcome))
-    return aftermath + events + ended
+    return aftermath + events + ended + actions.wake_partner(state)  # (knocked out: back with 1 HP)
 
 
 def _plural(word: str) -> str:
@@ -460,6 +486,53 @@ def fight_story(state: GameState, enc, outcome: str) -> str:
     return f"You fought {who}: " + (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]) + "."
 
 
+def _your_turn(state: GameState) -> Event:
+    """The prompt for the player's turn: the hero's, or (with a partner in the fight) whichever of the two it is."""
+    enc = state.encounter
+    if not (enc and enc.partner()):
+        return Event("combat", "[b #7dcfff]▶ Your turn![/]")
+    name = escape_markup(state.character.name)
+    if state.acting == "partner":
+        return Event("combat", f"[b #7dcfff]▶ {name}'s turn[/] [dim](your partner: the sheet on the left is "
+                               f"{name}'s now)[/dim]",
+                     f"{state.character.name}'s turn (the partner): the player plays it")
+    return Event("combat", f"[b #7dcfff]▶ {name}'s turn[/] [dim](your hero)[/dim]",
+                 f"{state.character.name}'s turn (the hero)")
+
+
+def _partner_fight_over(state: GameState, outcome: str) -> list[Event]:
+    """The fight's end for the hero's partner: their rage, marks, grapples and thrown weapons, as for the hero."""
+    enc = state.encounter
+    with state.acting_as("partner"):
+        ch = state.character
+        events = free_swallowed(state, f"{ch.name} struggles free of the creature that swallowed them.")
+        if "burning" in ch.conditions:
+            events += actions.set_condition(state, "burning", False)
+        events += actions.end_rage(state, "as the fight ends")
+        gone = enc.get(ch.marked) if ch.marked else None
+        ch.marked = MARK_AWAY if gone and gone.hp > 0 else None
+        for e in ("shield spell", "ethereal", "berserk"):
+            if e in ch.effects:
+                ch.effects.remove(e)
+        actions.release_grapple(state)
+        if enc.thrown and outcome not in ("player_down", "player_fled"):
+            for name in enc.thrown:
+                ch.add_item(name)
+            if not ch.weapon:
+                ch.weapon = enc.thrown[0]
+        ch.concentration_turn = None
+        if ch.hp > 0:
+            events += actions.stand_up(state)
+    return events
+
+
+def _anyone_standing(state: GameState) -> bool:
+    """Someone on the hero's side can still fight: a companion, or the partner."""
+    enc = state.encounter
+    partner = enc.partner() if enc else None
+    return bool(enc and (enc.active_allies() or (partner and state.the_partner and state.the_partner.hp > 0)))
+
+
 def _check_end(state: GameState) -> list[Event]:
     enc = state.encounter
     if enc and not enc.active_enemies() and not any(e.status == "banished" and "banished" in e.flags
@@ -483,17 +556,26 @@ def _advance(enc: Encounter) -> list[Event]:
 
 
 def _run_until_player(state: GameState, dice: Dice) -> list[Event]:
-    """Play monster turns until it's the player's turn (or combat ends)."""
+    """Play monster turns until it's the player's turn, the hero's or their partner's (or combat ends). The game
+    acts as whoever's turn it is."""
     events: list[Event] = []
-    ch = state.character
     for _ in range(200):
         enc = state.encounter
         if not enc:
+            if state.acting == "partner":  # (the fight is over: back to the hero)
+                state.act_as("hero")
             return events
         _authority(enc)
         c = enc.current()
+        state.follow_turn()
+        ch = state.character
         if c.ally and c.status == "down":
             events += _aura_of_life(state, c)
+        if c.id == "partner":
+            c.status = "active" if ch.hp > 0 else "down"
+        if c.id == "partner" and ch.hp <= 0:  # (knocked out: no turn until they're healed, or it's over)
+            events += _advance(enc)
+            continue
         if c.is_player:
             if ch.death.dead:
                 return events + end_combat(state, "player_down", award_xp=False)
@@ -502,11 +584,11 @@ def _run_until_player(state: GameState, dice: Dice) -> list[Event]:
                 events += _stomach(state, dice)  # (a kraken's acid burns the dying too)
                 if not ch.death.stable and not ch.death.dead:
                     events += actions.death_save(state, dice)
-                if ch.death.dead or (ch.death.stable and not enc.active_allies()):
+                if ch.death.dead or (ch.death.stable and not _anyone_standing(state)):
                     return events + end_combat(state, "player_down", award_xp=False, dice=dice)
                 if ch.hp > 0:
                     events += _begin_player_turn(state)
-                    return events + [Event("combat", "[b #7dcfff]▶ Your turn![/]")]
+                    return events + [_your_turn(state)]
                 if ch.death.stable:  # out cold, but your companions fight on
                     events.append(Event("combat", "[dim]You lie unconscious while your companions fight on.[/dim]",
                                         "PC is unconscious and stable; companions keep fighting"))
@@ -546,7 +628,7 @@ def _run_until_player(state: GameState, dice: Dice) -> list[Event]:
                                                      "turn is lost. [dim]/end (F2) moves on.[/dim]",
                                            "PC's turn, but they're groveling (Command): the turn is lost, no actions "
                                            "or moves; the player presses /end")]
-                return events + [Event("combat", "[b #7dcfff]▶ Your turn![/]")] + _banished_wait(state)
+                return events + [_your_turn(state)] + _banished_wait(state)
         elif c.active:
             for m in enc.enemies() if c.ally else []:
                 if "reactive" in m.traits:  # (a marilith: a reaction on every turn)
@@ -555,7 +637,16 @@ def _run_until_player(state: GameState, dice: Dice) -> list[Event]:
                 if enc.playing != c.id:  # (the player plays this companion's turn: wait for their commands)
                     events += _begin_played_turn(state, c)
                 return events + [_played_prompt(c)]
-            events += ally_turn(state, dice, c) if c.ally else monster_turn(state, dice, c)
+            if c.ally:
+                events += ally_turn(state, dice, c)
+            elif _goes_for_partner(state, dice, c):  # (its turn is against the partner: as if they were the hero)
+                name = state.the_partner.name
+                events.append(Event("combat", f"[dim]{c.name} goes for {escape_markup(name)}.[/dim]",
+                                    f"{c.name}'s turn is against {name} (the partner): 'you' below means them"))
+                with state.acting_as("partner"):
+                    events += monster_turn(state, dice, c)
+            else:
+                events += monster_turn(state, dice, c)
             events += _regrow_heads(c)
             _its_turn_over(enc, c)
             events += _loathsome(state)
@@ -2851,7 +2942,7 @@ def _join_fight(state: GameState, key: str, names: list[str]) -> None:
     enc = state.encounter
     if not enc:
         return
-    player = next(c for c in enc.combatants if c.is_player)
+    player = next(c for c in enc.combatants if c.id == "player")
     for ally in summoned_allies(state, key):
         if ally.name in names:
             ally.initiative = player.initiative
@@ -3064,7 +3155,7 @@ def _after_player(enc: Encounter) -> None:
     if not summoned:
         return
     rest = [c for c in enc.combatants if "summoned" not in c.flags]
-    at = next(i for i, c in enumerate(rest) if c.is_player) + 1
+    at = next(i for i, c in enumerate(rest) if c.id == "player") + 1
     enc.combatants = rest[:at] + summoned + rest[at:]
 
 
@@ -3224,6 +3315,19 @@ def _harmless(state: GameState, m: Combatant) -> list[Event]:
     if "shrieked" in m.used:
         return [Event("combat", f"[dim]{m.name} keeps shrieking.[/dim]", f"{m.name} keeps shrieking")]
     return [Event("combat", f"[dim]{m.name} does nothing.[/dim]", f"{m.name} has no attack: it does nothing")]
+
+
+def _goes_for_partner(state: GameState, dice: Dice, m: Combatant) -> bool:
+    """Whether a monster spends this turn on the hero's partner: as likely as on the hero or any companion it could
+    go for (and surely, if the partner is the only one of them still up)."""
+    enc = state.encounter
+    partner = state.the_partner
+    if not enc or not enc.partner() or not partner or partner.hp <= 0:
+        return False
+    hero = state.hero
+    others = (0 if hero.hp <= 0 or hero.death.dead or _away(hero) else 1) + sum(
+        1 for a in enc.active_allies() if getattr(_companion_of(state, a), "order", "") != "back")
+    return not others or dice.roll(f"1d{others + 1}").total == 1
 
 
 def _pick_victim(state: GameState, dice: Dice, m: Combatant) -> Combatant | None:

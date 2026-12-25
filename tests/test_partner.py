@@ -165,3 +165,103 @@ def test_a_new_hero_in_a_world_with_partners_makes_one_too(monkeypatch, tmp_path
     assert s.hero.name == "Mara Vell" and s.the_partner.name == "Wisp" and s.the_partner.pronouns == "they/them"
     assert s.the_partner.level == s.hero.level == 3 and s.world["partner"]
     assert seen[1:] == ["Hero", "Partner"] and s.acting == "partner"
+
+
+# ── Stage B: the partner's own turns in fights ──────────────────────────────
+
+def fight(s, *faces):
+    """A fight with a goblin: Mara first, then Wisp, then the goblin (unless the dice say otherwise)."""
+    from quill import combat
+    d = Dice(Scripted(list(faces) + [10] * 40))
+    events = combat.start_combat(s, d, [{"kind": "goblin", "range": "far"}])
+    return d, events
+
+
+def test_the_partner_takes_their_own_turns(tmp_path):
+    s = pair(tmp_path)
+    d, events = fight(s, 20, 15, 1)  # (initiative: Mara 20, Wisp 15, the goblin 1)
+    enc = s.encounter
+    assert [c.id for c in enc.combatants][:2] == ["player", "partner"] and enc.partner().name == "Wisp"
+    assert any("Wisp's initiative" in e.text for e in events)
+    assert enc.current().id == "player" and s.character.name == "Mara Vell" and s.acting == "hero"
+    enc.action_used = True  # (Mara has acted)
+    out = commands.handle(s, d, "/end")
+    assert s.encounter.current().id == "partner" and s.character.name == "Wisp" and s.acting == "partner"
+    assert not s.encounter.action_used  # (Wisp's own action)
+    assert any("Wisp's turn" in e.text for e in out.events)
+    assert commands.handle(s, d, "/partner").events[0].kind == "error" and s.acting == "partner"  # (the turn decides)
+    s.encounter.bonus_used = True
+    commands.handle(s, d, "/end")  # (the goblin's turn, then Mara's again)
+    assert s.encounter.current().id == "player" and s.acting == "hero"
+    assert not s.encounter.bonus_used and s.encounter.other["bonus_used"] is True
+
+
+def test_a_fight_with_a_partner_is_sized_for_two(tmp_path):
+    s = pair(tmp_path)
+    alone = GameState(premade())
+    assert s.fight_budget()[0][1] == 2 * alone.fight_budget()[0][1] and "partner" in s.fight_budget()[1]
+    assert s.enemy_limit() == 9
+
+
+def test_knocked_out_in_a_fight_they_sit_it_out_and_get_up_after(tmp_path):
+    from quill import combat
+    s = pair(tmp_path)
+    d, _ = fight(s, 20, 15, 1)
+    with s.acting_as("partner"):
+        events = actions.damage_player(s, d, 500)
+    assert s.the_partner.hp == 0 and not s.the_partner.death.dead and any("knocked out" in e.text for e in events)
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")  # (Wisp's turn is skipped: the goblin's, then Mara's)
+    assert s.encounter.current().id == "player" and s.encounter.partner().status == "down"
+    assert s.the_partner.death.failures == 0
+    events = combat.end_combat(s, "victory")
+    assert s.acting == "hero" and s.the_partner.hp == 1 and "unconscious" not in s.the_partner.conditions
+    assert any("Wisp comes round with 1 HP" in e.text for e in events)
+
+
+def test_on_the_partners_turn_the_gms_tools_are_theirs(tmp_path):
+    s = pair(tmp_path)
+    d, _ = fight(s, 20, 15, 1)
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")
+    hero_hp, wisp_hp = s.hero.hp, s.the_partner.hp
+    gm_tools.dispatch(s, d, "damage_player", {"dice": "3", "reason": "a falling stone"})
+    assert s.the_partner.hp == wisp_hp - 3 and s.hero.hp == hero_hp and s.acting == "partner"
+    gm_tools.dispatch(s, d, "heal_player", {"dice": "1", "reason": "a draught"})
+    assert s.the_partner.hp == wisp_hp - 2
+
+
+def test_a_save_mid_fight_keeps_each_ones_turn(tmp_path):
+    s = pair(tmp_path)
+    d, _ = fight(s, 20, 15, 1)
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")
+    s.encounter.bonus_used = True  # (Wisp's bonus action, on Wisp's turn)
+    s.save()
+    back = GameState.load(s.save_path())
+    assert back.acting == "partner" and back.character.name == "Wisp" and back.encounter.current().id == "partner"
+    assert back.encounter.bonus_used and not back.encounter.action_used
+    assert back.encounter.other["action_used"] is True  # (Mara's, set aside)
+    with back.acting_as("hero"):
+        assert back.encounter.action_used and not back.encounter.bonus_used
+
+
+def test_monsters_go_for_the_partner_too(tmp_path):
+    from quill import combat
+    s = pair(tmp_path)
+    fight(s, 20, 15, 1)
+    s.hero.hp = 0  # (Mara down: the goblin can only go for Wisp)
+    assert combat._goes_for_partner(s, Dice(), s.encounter.enemies()[0])
+    s.hero.hp = 10
+    rolls = {combat._goes_for_partner(s, Dice(Scripted([n])), s.encounter.enemies()[0]) for n in (1, 2)}
+    assert rolls == {True, False}  # (one in two: Mara or Wisp)
+
+
+def test_on_the_partners_turn_the_gm_can_still_mean_the_hero(tmp_path):
+    s = pair(tmp_path)
+    d, _ = fight(s, 20, 15, 1)
+    s.encounter.action_used = True
+    commands.handle(s, d, "/end")
+    hero_hp = s.hero.hp
+    gm_tools.dispatch(s, d, "damage_player", {"dice": "2", "reason": "a dart from the dark", "for_partner": False})
+    assert s.hero.hp == hero_hp - 2 and s.acting == "partner"
