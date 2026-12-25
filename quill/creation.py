@@ -68,12 +68,15 @@ BREATH = {"acid": ["black", "copper"], "lightning": ["blue", "bronze"], "fire": 
 
 
 def build_your_own(ask: Ask, ask_name: AskName, ask_pronouns: AskPronouns | None = None,
-                   ask_backstory: AskBackstory | None = None) -> Character | None:
-    """Walk through making a character. Returns it, or None if the player backs out of the first step."""
+                   ask_backstory: AskBackstory | None = None, level: int | None = None) -> Character | None:
+    """Walk through making a character. Returns it, or None if the player backs out of the first step. level: a
+    partner's, which is the hero's (not asked)."""
     steps = [_class, _species, _background, _level, _scores, _bonus, _skills, _gear, _name,
              partial(_pronouns, ask_pronouns=ask_pronouns), partial(_backstory, ask_backstory=ask_backstory),
              _confirm]
-    choices: dict = {}
+    if level:
+        steps.remove(_level)
+    choices: dict = {"level": level} if level else {}
     i, way = 0, 1
     while 0 <= i < len(steps):
         went = steps[i](choices, ask, ask_name)

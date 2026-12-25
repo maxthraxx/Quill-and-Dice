@@ -268,8 +268,12 @@ def handle(state: GameState, dice: Dice, line: str) -> Outcome:
         who = enc.get(enc.playing).name if enc.get(enc.playing) else "your companion"
         return Outcome([error(f"It's {who}'s turn, and you're playing them: /attack <enemy>, /ready, or /end (F2) "
                               "when they're done.")])
+    rolls_for = "partner" if p and p.get("who") == "partner" and name in ("roll", "check", "save") else None
     noted = journal.start(state, dice, "command", line)
     try:
+        if rolls_for:  # (the GM asked the partner for this roll: they make it, whoever's sheet is showing)
+            with state.acting_as(rolls_for):
+                return fn(state, dice, arg)
         return fn(state, dice, arg)
     finally:
         if noted:
@@ -526,6 +530,22 @@ def c_story(state, dice, arg):
     from .worlds import setting_text
     setting = setting_text(state)
     return Outcome([Event("system", (setting + "\n" if setting else "") + story_text(state))])
+
+
+def c_partner(state, dice, arg):
+    """/partner (or F3): flip between the hero and their partner. The sheet on the left is who acts: commands,
+    rolls and spells are theirs until you flip back."""
+    if state.partner is None:
+        return Outcome([error("Your hero has no partner in this world." if not (state.world or {}).get("partner")
+                              else "Your hero has no partner yet.")])
+    if state.encounter:
+        return Outcome([error("In a fight, the game switches between you and your partner on each one's turn.")])
+    state.act_as("partner" if state.acting == "hero" else "hero")
+    ch = state.character
+    who, role = ("your partner", "the partner") if state.acting == "partner" else ("your hero again", "the hero")
+    return Outcome([Event("system", f"🤝 You're playing [b]{escape(ch.name)}[/b], {who}: commands, rolls and spells "
+                                    "are theirs now. F3 or /partner flips back.",
+                          f"The player is now acting as {ch.name} ({role})")])
 
 
 def c_party(state, dice, arg):
@@ -1303,13 +1323,13 @@ COMMANDS = {
     "learn": c_learn, "swap": c_swap, "pronouns": c_pronouns, "backstory": c_backstory,
     "ideas": c_ideas, "inventory": c_inventory, "skills": c_skills, "copy": c_copy, "settings": c_settings,
     "abilities": c_abilities, "quests": c_quests, "attune": c_attune, "unattune": c_unattune, "order": c_order,
-    "party": c_party, "ready": c_ready, "control": c_control, "story": c_story,
+    "party": c_party, "ready": c_ready, "control": c_control, "story": c_story, "partner": c_partner,
 }
 # Commands that work on a companion's turn that the player is playing (with the look-ups while rolling).
 PLAYING = {"attack", "end", "ready", "order", "party", "control", "people", "help"}
 # Commands that are fine while a roll the GM asked for is waiting: the roll itself and looking things up.
-WHILE_ROLLING = {"help", "party", "order", "story", "roll", "check", "save", "spells", "people", "pronouns",
-                 "backstory",
+WHILE_ROLLING = {"help", "party", "order", "story", "partner", "roll", "check", "save", "spells", "people",
+                 "pronouns", "backstory",
                  "inventory",
                  "skills", "abilities", "quests", "rules", "inspiration",
                  "settings"}

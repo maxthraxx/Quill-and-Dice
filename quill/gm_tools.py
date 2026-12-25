@@ -626,6 +626,11 @@ def _dispatch(state: GameState, dice: Dice, name: str, args: dict) -> tuple[str,
     if problem:
         return f"error: {problem}", [error(f"GM tool {name} failed: {problem}")]
     args = unbracketed(args)  # (names, titles, items and places end up on screen: never as markup)
+    who = "partner" if args.pop("for_partner", False) and state.the_partner and not state.encounter else "hero"
+    if args.get("who") and state.the_partner and name == "request_roll" and _the_partner(state, args["who"]):
+        who = "partner"  # (the partner rolls: asked of them like the hero)
+    was = state.acting
+    state.act_as(who)  # (the GM's tools are the hero's, unless one says it's for the partner)
     noted = journal.start(state, dice, "tool", [name, args])
     try:
         events = fn(state, dice, args)
@@ -636,6 +641,7 @@ def _dispatch(state: GameState, dice: Dice, name: str, args: dict) -> tuple[str,
     finally:
         if noted:
             journal.finish()
+        state.act_as(was if not state.encounter else "hero")  # (Stage A: in a fight the hero acts)
     errs = [e for e in events if e.kind == "error"]
     if errs:
         return "error: " + "; ".join(_plain(e.text) for e in errs), events
@@ -709,6 +715,14 @@ def _the_player(state, who: str) -> bool:
         or q == state.character.name.lower()
 
 
+def _the_partner(state, who: str) -> bool:
+    """Whether a roll's 'who' is the hero's partner (their name, or "partner")."""
+    partner = state.the_partner
+    q = " ".join(who.lower().split())
+    return bool(partner) and (q in ("partner", "the partner") or q == partner.name.lower()
+                              or q in partner.name.lower().split())
+
+
 def _request_roll(state, dice, a):
     kind = a["kind"]
     if kind == "check":
@@ -738,10 +752,14 @@ def _request_roll(state, dice, a):
                 "rolled: if it still matters, ask for it again afterwards)") if old else ""
     state.pending_roll = {"kind": kind, "stat": stat, "dc": int(a["dc"]), "reason": a.get("reason", ""),
                           "adv": adv, "on_fail": a.get("on_fail")}
+    if state.acting == "partner":  # (the partner makes this roll, whoever the player is playing when they roll it)
+        state.pending_roll["who"] = "partner"
     cmd = "/check" if kind == "check" else "/save"
     label = rules.stat_label(*rules.resolve_stat(stat)) if kind == "check" else stat
     article = "an" if label[:1].lower() in "aeiou" else "a"
-    return [Event("system", f"🎲 [b #e0af68]The GM asks for {article} {label} {kind}[/] (DC {a['dc']}) · {a.get('reason', '')}"
+    whose = f" from {escape(state.character.name)}" if state.acting == "partner" else ""
+    asks = f"🎲 [b #e0af68]The GM asks for {article} {label} {kind}{whose}[/]"
+    return [Event("system", f"{asks} (DC {a['dc']}) · {a.get('reason', '')}"
                             f"{' · ' + escape(swayed) if swayed else ''}\n   [dim]Press Ctrl+R or type {cmd} to roll.[/dim]",
                   "Waiting for the player to roll" + (f" ({swayed})" if swayed else "") + replaced)]
 
@@ -1448,6 +1466,14 @@ def _end_player_turn(state, dice, a):
     return combat.end_turn(state, dice)
 
 
+# Tools that can be for the hero's partner instead of the hero, in a setting with partners (outside fights).
+FOR_PARTNER = ("damage_player", "heal_player", "set_condition", "change_inventory", "equip_item", "use_item",
+               "attune_item", "teach_spell")
+for _tool in TOOLS:
+    if _tool["name"] in FOR_PARTNER:
+        _tool["input_schema"]["properties"]["for_partner"] = {
+            "type": "boolean", "description": "Only in a game where the hero has a partner: true when this is for "
+                                              "the partner instead of the hero."}
 _SCHEMAS = {t["name"]: t["input_schema"] for t in TOOLS}
 # Tools that act for the player: not while a roll the GM asked for is waiting (so no Bless before the save)
 _PLAYER_MOVES = {"player_attack", "player_cast", "end_player_turn", "move_player", "affect_enemy", "use_item",

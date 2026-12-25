@@ -701,7 +701,16 @@ def user_blocks(state: GameState, last_sent: tuple[str, ...] | None, player_text
     from . import worlds
     from .stories import gm_text
     blocks = []
-    sheet, summary = _untagged(state.character.gm_sheet()), _untagged(state.summary_for_gm())
+    with state.acting_as("hero"):  # (the hero's sheet first, whoever the player is playing)
+        sheet, summary = state.character.gm_sheet(), state.summary_for_gm()
+        partner = state.the_partner
+    if partner:
+        sheet += ("\n\nTHE HERO'S PARTNER (a second hero the player plays too, and levels up with them; at 0 HP "
+                  "they're only knocked out, never dying):\n" + partner.gm_sheet())
+        playing = state.character.name + (" (the partner)" if state.acting == "partner" else " (the hero)")
+        summary += (f"\nThe player is playing {playing} now: their words and commands are {playing.split(' (')[0]}'s "
+                    "unless they name the other. Use for_partner (or request_roll who) for the partner.")
+    sheet, summary = _untagged(sheet), _untagged(summary)
     story, setting = gm_text(state), worlds.gm_text(state)  # (untagged already)
     old_sheet, old_summary, old_story, old_setting = (last_sent if last_sent and len(last_sent) == 4
                                                       else (None, None, None, None))

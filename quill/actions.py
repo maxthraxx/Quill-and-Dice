@@ -13,7 +13,7 @@ from .data import items as I
 from .data import spells as S
 from .dice import Dice, DiceError, Roll, signed
 from .rules import titled
-from .events import Event, error, info
+from .events import Event, error, escape, info
 from .state import GameState
 
 # Asks the player whether to spend Heroic Inspiration on a failed roll. It's called with three lines:
@@ -476,7 +476,9 @@ def damage_player(state: GameState, dice: Dice, amount: int | list[tuple[int, st
         if ch.hp <= 0:
             overflow = -ch.hp
             ch.hp = 0
-            if overflow >= ch.hp_max:
+            if state.acting == "partner":  # (a partner is never gone for good: knocked out, no death saves)
+                events += knock_out_partner(state)
+            elif overflow >= ch.hp_max:
                 ch.death.dead = True
                 events.append(Event("combat", "[b #f7768e]💀 The blow is overwhelming. You are killed outright.[/]",
                                     "PC killed outright by massive damage"))
@@ -528,6 +530,8 @@ def damage_player(state: GameState, dice: Dice, amount: int | list[tuple[int, st
                                "   The pain snaps you out of it.", "PC snaps out of " + ", ".join(woken) + " (damage)"))
             for c in woken:
                 events += set_condition(state, c, False)
+    elif state.acting == "partner":  # (knocked out already: hitting them again does nothing more)
+        pass
     else:
         ch.death.stable = False
         ch.death.failures += 2 if crit else 1
@@ -537,6 +541,36 @@ def damage_player(state: GameState, dice: Dice, amount: int | list[tuple[int, st
             ch.death.dead = True
             events.append(Event("combat", "[b #f7768e]💀 You have died.[/]", "PC has died"))
     return events
+
+
+def knock_out_partner(state: GameState) -> list[Event]:
+    """The partner (acting as them) drops to 0 HP: knocked out, never dying. They come round with 1 HP after the
+    fight, after a rest, or as soon as they're healed."""
+    ch = state.character
+    ch.death.reset()
+    ch.death.stable = True
+    ch.condition_timers.pop("unconscious", None)
+    for c in ("unconscious", "prone"):
+        if c not in ch.conditions:
+            ch.conditions.append(c)
+    events = drop_concentration(state) if ch.concentration else []
+    return events + [Event("combat", f"[b #e0af68]🤝 {escape(ch.name)} is knocked out![/] [dim](A partner is never "
+                                     "gone for good: they're back with 1 HP after the fight, or when healed.)[/dim]",
+                           f"{ch.name} (the partner) is knocked out at 0 HP: never dying, no death saves; back "
+                           "with 1 HP after the fight, after a rest, or when healed")]
+
+
+def wake_partner(state: GameState) -> list[Event]:
+    """A knocked-out partner comes round with 1 HP (after a fight, or before a rest)."""
+    partner = state.the_partner
+    if not partner or partner.hp > 0:
+        return []
+    partner.hp = 1
+    partner.death.reset()
+    for c in ("unconscious", "prone"):
+        if c in partner.conditions:
+            partner.conditions.remove(c)
+    return [info(f"🤝 {escape(partner.name)} comes round with 1 HP.", f"{partner.name} (the partner) is back with 1 HP")]
 
 
 def _concentration_check(state: GameState, dice: Dice, damage: int) -> list[Event]:
@@ -1264,7 +1298,31 @@ def _companions_long_rest(state: GameState) -> list[str]:
     return ["your companions are rested too"] if state.companions else []
 
 
+def _with_partner(state: GameState, rest, what: str) -> list[Event]:
+    """A rest for the hero, then the same rest for their partner over the same hours (the clock moves once). A
+    knocked-out partner comes round first."""
+    before = (state.day, state.minutes, state.last_long_rest)
+    with state.acting_as("hero"):
+        events = rest()
+    if not state.the_partner or any(e.kind == "error" for e in events):
+        return events
+    after = (state.day, state.minutes, state.last_long_rest)
+    state.day, state.minutes, state.last_long_rest = before
+    events += wake_partner(state)
+    with state.acting_as("partner"):
+        theirs = rest()
+        name = state.character.name
+    state.day, state.minutes, state.last_long_rest = after
+    if any(e.kind == "error" for e in theirs):
+        return events
+    return events + [info(f"🤝 {escape(name)} rests too: {what}.", f"{name} (the partner) rests too")] + theirs[1:]
+
+
 def short_rest(state: GameState, dice: Dice, spend_dice: int = 1) -> list[Event]:
+    return _with_partner(state, lambda: _short_rest(state, dice, spend_dice), "an hour's break")
+
+
+def _short_rest(state: GameState, dice: Dice, spend_dice: int = 1) -> list[Event]:
     ch = state.character
     if rest_problem(state):
         return [error(rest_problem(state))]
@@ -1438,6 +1496,10 @@ LONG_REST_GAP = 16 * 60  # 2024: after a long rest ends, wait at least 16 hours 
 
 
 def long_rest(state: GameState, dice: Dice | None = None) -> list[Event]:
+    return _with_partner(state, lambda: _long_rest(state, dice), "HP, all hit dice and spell slots restored")
+
+
+def _long_rest(state: GameState, dice: Dice | None = None) -> list[Event]:
     ch = state.character
     if rest_problem(state):
         return [error(rest_problem(state))]
@@ -1552,12 +1614,23 @@ def long_rest(state: GameState, dice: Dice | None = None) -> list[Event]:
 
 
 def gain_xp(state: GameState, amount: int, reason: str = "") -> list[Event]:
-    ch = state.character
-    ch.xp += max(0, amount)
-    why = f" ({reason})" if reason else ""
-    events = [Event("info", f"[#9ece6a]✨ +{amount} XP{why}[/]", None)]
-    while ch.level < 20 and rules.level_for_xp(ch.xp) > ch.level:
-        events += level_up(state)
+    """XP for the hero, and the same for their partner, who levels up with them."""
+    with state.acting_as("hero"):
+        ch = state.character
+        ch.xp += max(0, amount)
+        why = f" ({reason})" if reason else ""
+        events = [Event("info", f"[#9ece6a]✨ +{amount} XP{why}[/]", None)]
+        while ch.level < 20 and rules.level_for_xp(ch.xp) > ch.level:
+            events += level_up(state)
+    if state.the_partner:
+        with state.acting_as("partner"):  # (their level-up choices are theirs: the popups are asked as them)
+            partner = state.character
+            partner.xp += max(0, amount)
+            if partner.level < 20 and rules.level_for_xp(partner.xp) > partner.level:
+                events.append(info(f"🤝 [b]{escape(partner.name)}[/b] grows with you: the choices next are "
+                                   f"{escape(partner.name)}'s.", f"{partner.name} (the partner) levels up too"))
+            while partner.level < 20 and rules.level_for_xp(partner.xp) > partner.level:
+                events += level_up(state)
     return events
 
 

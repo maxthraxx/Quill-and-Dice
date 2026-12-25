@@ -197,6 +197,7 @@ def _world(saved) -> dict:
     lineages = saved.get("lineages") if isinstance(saved.get("lineages"), dict) else {}
     w["lineages"] = {k: [x for x in v if isinstance(x, str)] for k, v in lineages.items()
                      if isinstance(k, str) and isinstance(v, list)}
+    w["partner"] = saved.get("partner") is True
     return w
 
 
@@ -246,6 +247,39 @@ class GameState:
     # The setting (world) this hero lives in (worlds.begin), or {} for plain Fantasy: its title, the GM's guide,
     # its names for things and what isn't in it. A copy, so editing the setting's folder doesn't change this game.
     world: dict = field(default_factory=dict)
+    # The hero's partner, in a setting that has them: a second hero, made with the first, who levels with them. Out
+    # of a save, `character` is whoever the player is acting as (the sheet on screen): acting is "hero" or
+    # "partner", and while it's "partner" the two swap places (see act_as). Saved the right way round.
+    partner: Character | None = None
+    acting: str = "hero"
+
+    # ── Hero and partner ────────────────────────────────────────────────────
+    @property
+    def hero(self) -> Character:
+        """The player's hero, whoever they're acting as."""
+        return self.partner if self.acting == "partner" and self.partner else self.character
+
+    @property
+    def the_partner(self) -> Character | None:
+        """The hero's partner (None if this game has none), whoever the player is acting as."""
+        return self.character if self.acting == "partner" else self.partner
+
+    def act_as(self, who: str) -> None:
+        """Act as the hero or the partner: `character` becomes them (the sheet, commands, rolls)."""
+        if who not in ("hero", "partner") or who == self.acting or (who == "partner" and not self.partner):
+            return
+        self.character, self.partner = self.partner, self.character
+        self.acting = who
+
+    @contextlib.contextmanager
+    def acting_as(self, who: str):
+        """For a moment, act as the hero or the partner (the GM's tools are the hero's), then as before."""
+        was = self.acting
+        self.act_as(who)
+        try:
+            yield self.character
+        finally:
+            self.act_as(was)
 
     # ── Time ────────────────────────────────────────────────────────────────
     @property
@@ -431,7 +465,8 @@ class GameState:
     def to_dict(self) -> dict:
         return {
             "version": 1,
-            "character": self.character.to_dict(),
+            "character": self.hero.to_dict(),
+            "partner": self.the_partner.to_dict() if self.the_partner else None, "acting": self.acting,
             "encounter": self.encounter.to_dict() if self.encounter else None,
             "quests": [asdict(q) for q in self.quests],
             "npcs": [asdict(n) for n in self.npcs],
@@ -479,6 +514,7 @@ class GameState:
             treasure=[e for e in d.get("treasure") or [] if isinstance(e, list) and len(e) == 3
                       and all(isinstance(x, int | float) and not isinstance(x, bool) for x in e)],
             story=_story(d.get("story")), world=_world(d.get("world")),
+            partner=Character.from_dict(d["partner"]) if isinstance(d.get("partner"), dict) else None,
         )
         for entry in st.log:  # older saves have emoji the game no longer uses (NEWER_EMOJI)
             if isinstance(entry, dict) and isinstance(entry.get("text"), str):
@@ -498,9 +534,15 @@ class GameState:
                 c.effects.remove(c.concentration)
             c.concentration = c.marked = None
         st._sanitize()
+        if st.partner:  # (the partner's sheet gets the same checks)
+            spellbook.add_species_spells(st.partner)
+            with st.acting_as("partner"):
+                st._sanitize(sheet_only=True)
+            if d.get("acting") == "partner" and not st.encounter:
+                st.act_as("partner")
         return st
 
-    def _sanitize(self) -> None:
+    def _sanitize(self, sheet_only: bool = False) -> None:
         """Checks on a loaded save that need the spell lists, the clock or the monster stats (the character's
         own numbers are checked in Character.sanitize): no spells from another class, no buff lasting longer
         than its spell does, and companions no stronger than one could join as."""
@@ -545,11 +587,13 @@ class GameState:
             if c.concentration and c.concentration_until is not None:
                 most = S.SPELLS.get(c.concentration, {}).get("minutes") or 1
                 c.concentration_until = min(int(c.concentration_until), self.clock + most)
-        if self.encounter:
+        if self.encounter and not sheet_only:
             self._sanitize_encounter()
         if c.aid and "aid" not in c.effects:  # Aid has run out (or was never cast)
             c.hp_max, c.aid = max(1, c.hp_max - c.aid), 0
             c.hp = min(c.hp, c.hp_max)
+        if sheet_only:
+            return
         comps = []
         for comp in self.companions:
             if not comp.custom and not M.find(comp.kind):
@@ -634,7 +678,7 @@ class GameState:
         return None
 
     def save_path(self) -> Path:
-        return save_path_for(self.character.name)
+        return save_path_for(self.hero.name)
 
     def save(self, path: Path | None = None) -> Path:
         path = path or self.save_path()

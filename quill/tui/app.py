@@ -131,6 +131,9 @@ class CharacterSheet(VerticalScroll):
 
     def compose(self) -> ComposeResult:
         c = self.state.character
+        partnered = self.state.partner is not None  # (the other one of the pair, whichever this is)
+        self.border_title = ("Partner" if self.state.acting == "partner" else "Hero") if partnered else "Character"
+        self.border_subtitle = "F3 flips" if partnered else ""
         yield Static(f"[b]{escape(c.name)}[/b]", classes="char-name")
         if c.pronouns:
             yield Static(escape(c.pronouns), classes="muted")
@@ -281,6 +284,12 @@ class SidePanel(VerticalScroll):
                         yield Static(f"[dim]○ {part} (used)[/dim]", classes="row")
                 yield Static("[dim]Shortcuts: /help combat[/dim]", classes="row")
 
+        other = s.partner  # (the one whose sheet isn't showing: the partner, or the hero while acting as the partner)
+        if other and not enc:
+            yield Static("PARTNER" if s.acting == "hero" else "HERO", classes="section-title")
+            hp = f"{other.hp}/{other.hp_max} HP" if other.hp > 0 else "[#f7768e]knocked out[/]"
+            yield Static(f"🤝 [#9ece6a]{escape(_short(other.name, 18))}[/] {hp} [dim]· F3 to play them[/dim]",
+                         classes="row")
         if s.companions and not enc:
             yield Static("COMPANIONS", classes="section-title")
             for comp in s.companions:
@@ -888,6 +897,7 @@ class DungeonApp(App):
         ("f2", "end_turn", "End turn"),
         ("ctrl+s", "save", "Save"),
         ("f1", "help", "Help"),
+        ("f3", "partner", "Partner"),
         ("ctrl+q", "quit", "Quit"),
     ]
 
@@ -895,6 +905,8 @@ class DungeonApp(App):
         """In a browser tab there's no Quit (the footer leaves it out): Ctrl+Q quits the whole browser on Linux, and
         closing the tab stops the game anyway."""
         if action == "quit" and browser.in_tab():
+            return False
+        if action == "partner" and self.state.partner is None:  # (only in a game with a partner)
             return False
         return super().check_action(action, parameters)
 
@@ -928,6 +940,7 @@ class DungeonApp(App):
         self.quiet_turn = False  # True while the GM answers /ideas
         self._story: stories.Story | None = None  # the story picked for the new hero being made
         self._world: worlds.World | None = None  # and the setting (None: plain Fantasy)
+        self._first_new = False  # (making the first hero, at the start: backing out starts the placeholder)
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="topbar"):
@@ -1004,6 +1017,7 @@ class DungeonApp(App):
         if self.busy:
             self.notify("Wait for the GM to finish first.")
             return
+        self._first_new = first
         every = worlds.found()
         playable = [f for f in every if f.world and not f.problems]
         broken = [f for f in every if f.problems]
@@ -1073,11 +1087,79 @@ class DungeonApp(App):
         self.push_screen(ChoicePrompt("📖 Choose a story", body, labels), picked)
 
     def _begin(self, state: GameState) -> None:
-        """Start the new hero's game, in the setting and story they picked (if any)."""
+        """Start the new hero's game, in the setting and story they picked (if any). In a setting with partners,
+        the partner is made first."""
+        if self._world and self._world.partner and not state.partner:
+            self._pick_partner(state)
+            return
         worlds.begin(state, self._world)
         if self._story:
             stories.begin(state, self._story, self.dice)
         self.switch_game(state)
+
+    def _pick_partner(self, state: GameState) -> None:
+        """Choose the hero's partner (one of the setting's ready-made partners, or build one), then name them."""
+        hero = state.character
+        ready = self._world.partners if self._world else []
+        if not ready:
+            self._build_partner(state)
+            return
+        body = "\n\n".join(f"{i}. {titled(p.cls)}: {p.name}. {p.backstory.split('. ')[0].rstrip('.')}."
+                           for i, p in enumerate(ready, 1))
+        body = (f"{hero.name} has a partner: a second hero who levels up with them, and that you play too. "
+                f"Flip between them with F3 or /partner.\n\n{body}\n\nOr build your own partner.")
+        labels = [f"{titled(p.cls)}: {p.name}" for p in ready] + ["Build your own partner", "Cancel"]
+
+        def picked(i: int | None) -> None:
+            if i is None or i > len(ready):
+                self._cancel_new_game(self._first_new)
+                return
+            if i == len(ready):
+                self._build_partner(state)
+                return
+            self._name_partner(state, ready[i])
+
+        self.push_screen(ChoicePrompt(f"🤝 Choose {hero.name}'s partner", body, labels), picked)
+
+    def _name_partner(self, state: GameState, ready: worlds.Hero, name: str | None = None) -> None:
+        def named(chosen: str | None) -> None:
+            if not chosen:
+                self._pick_partner(state)
+                return
+            if chosen.lower() == state.character.name.lower():
+                self.notify("Your partner needs a name of their own.", severity="warning")
+                self._name_partner(state, ready, chosen)
+                return
+
+            def with_pronouns(pronouns: str | None) -> None:
+                if not pronouns:
+                    self._name_partner(state, ready, chosen)
+                    return
+                partner = worlds.make_hero(ready, chosen, level=state.character.level)
+                partner.pronouns = pronouns
+                state.partner = partner
+                self._begin(state)
+
+            self.choose_pronouns(chosen, with_pronouns)
+
+        self.push_screen(NamePrompt(name or ready.name, "partner"), named)
+
+    @work(thread=True, exclusive=True, group="create")
+    def _build_partner(self, state: GameState) -> None:
+        """Build-your-own for the partner, at the hero's level, off the UI thread like the hero's."""
+        self.call_from_thread(self.notify, f"Now make {state.character.name}'s partner.", timeout=6)
+        ch = creation.build_your_own(self.ask_choice, lambda default: self._ask(NamePrompt(default, "partner"), None),
+                                     lambda name: self._ask(PronounPrompt(name), None),
+                                     lambda name, text: self._ask(BackstoryPrompt(name, text), None),
+                                     level=state.character.level)
+        if ch is None:  # backed out: to the ready-made partners (or out, if there are none)
+            if self._world and self._world.partners:
+                self.call_from_thread(self._pick_partner, state)
+            else:
+                self.call_from_thread(self._cancel_new_game, self._first_new)
+            return
+        state.partner = ch
+        self.call_from_thread(self._begin, state)
 
     def _heroes(self) -> list[tuple[str, str, str, Callable[[str], Character]]]:
         """The ready-made heroes on offer, as (class shown, name, what they're like, make one named this): the
@@ -1262,6 +1344,7 @@ class DungeonApp(App):
         self.state = state
         worlds.use(state)
         self.gm = make_game_master(state, self.dice)
+        self.refresh_bindings()  # (F3 shows only in a game with a partner)
         self._note_story_moved()
         self.held_mechanics = []
         self.query_one(CharacterSheet).state = state
@@ -2074,6 +2157,14 @@ class DungeonApp(App):
 
     def action_end_turn(self) -> None:
         self.run_command("/end")
+
+    def action_partner(self) -> None:
+        """F3: flip between the hero and the partner (the sheet on the left is who acts)."""
+        if self.busy:
+            self.notify("Wait for the GM to finish first.")
+            return
+        self.show_events(commands.handle(self.state, self.dice, "/partner").events)
+        self.refresh_panels()
 
     def action_help(self) -> None:
         self.run_command("/help")

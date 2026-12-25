@@ -85,6 +85,8 @@ class World:
     money: dict[str, str] = field(default_factory=dict)  # "gp" -> "Crowns"
     lineages: dict[str, list[str]] = field(default_factory=dict)  # species -> the only lineages in this world
     heroes: list[Hero] = field(default_factory=list)
+    partner: bool = False  # every hero here has a partner, a second hero made with them ("Partner: yes")
+    partners: list[Hero] = field(default_factory=list)  # ready-made ones
     folder: str = ""
 
     def as_saved(self) -> dict:
@@ -93,7 +95,8 @@ class World:
                 "renames": [{"kind": r.kind, "old": r.old, "new": r.new, "note": r.note, "also": r.also}
                             for r in self.renames],
                 "removed": {k: list(v) for k, v in self.removed.items() if v},
-                "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()}}
+                "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
+                "partner": self.partner}
 
 
 def _lines(text: str) -> list[str]:
@@ -354,7 +357,9 @@ def _heroes(text: str, world: World, problems: list[str]) -> None:
         kind = _HERO_SECTIONS.get(low)
         if kind:
             _renames(kind, body, f"heroes.md, {heading}", world, problems)
-        elif low in ("ready-made heroes", "ready made heroes", "heroes"):
+        elif low in ("ready-made heroes", "ready made heroes", "heroes", "ready-made partners", "ready made partners",
+                     "partners"):
+            into = world.partners if "partner" in low else world.heroes
             hero, lines = None, []
             for line in body + ["### "]:
                 m = re.match(r"###\s*(.*)", line)
@@ -362,11 +367,11 @@ def _heroes(text: str, world: World, problems: list[str]) -> None:
                     if hero:
                         made = _hero(hero, lines, world, problems)
                         if made:
-                            world.heroes.append(made)
+                            into.append(made)
                     hero, lines = _plain(m.group(1)), []
                 elif hero:
                     lines.append(line)
-            world.heroes = world.heroes[:HEROES_MAX]
+            world.heroes, world.partners = world.heroes[:HEROES_MAX], world.partners[:HEROES_MAX]
 
 
 def _other(name: str, text: str, kind: str, world: World, problems: list[str]) -> None:
@@ -433,7 +438,14 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
     title, intro, sections = _sections(texts["world.md"])
     problems = [] if title else ["world.md needs the setting's title on its first line, like \"# Fantasy\"."]
     world = World(title or folder.name[:TITLE_MAX], folder=folder.name)
-    world.blurb = _plain(" ".join(x.strip() for x in intro if x.strip()))[:300]
+    blurb = []
+    for line in intro:
+        m = re.match(r"\s*partners?\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
+        if m:
+            world.partner = m.group(1).lower() in ("yes", "true")
+        elif line.strip():
+            blurb.append(line.strip())
+    world.blurb = _plain(" ".join(blurb))[:300]
     guide = []
     for heading, body in sections:
         if heading.lower() == "money":
@@ -447,6 +459,8 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
         if kind and name in texts:
             _other(name, texts[name], kind, world, problems)
     _clashes(world, problems)
+    if world.partners and not world.partner:
+        problems.append("heroes.md has ready-made partners, but world.md doesn't say \"Partner: yes\".")
     for kind in ("class", "species", "background"):
         everything = {"class": C.CLASSES, "species": O.SPECIES, "background": O.BACKGROUNDS}[kind]
         if set(everything) <= set(world.removed.get(kind, [])):
@@ -524,6 +538,10 @@ GM as it is (The world, Tone, Places, Factions...).
 - Silver pieces = Shillings
 - Copper pieces = Pennies
 
+(Add a line "Partner: yes" under the title, and every hero in this world has a partner: a second hero you make
+with them, who levels up with them and that you play too. When a partner drops to 0 HP they're only knocked
+out, never gone for good.)
+
 heroes.md (if you want it)
 ## Classes
 - Ranger = Hunter
@@ -542,6 +560,12 @@ Not in this world: Dragonborn, Tiefling
 Hunter, Marcher, Gravedigger (she/her)
 Abilities: STR 12, DEX 15, CON 13, INT 10, WIS 14, CHA 8
 A short backstory (at most 400 characters).
+
+## Ready-made partners
+### Spark
+Wizard, Human, Sage (they/them)
+Abilities: STR 8, DEX 14, CON 13, INT 15, WIS 12, CHA 10
+(Written just like the heroes, for a world with partners.)
 
 (A ready-made hero's abilities are the scores 15, 14, 13, 12, 10 and 8, one each, in any order. With no
 ready-made heroes, the game's own are offered, if their class and species are in your world.)
@@ -565,10 +589,10 @@ Touch). The GM uses your world's names, and the game's rules still decide every 
 
 # ── Playing in one ───────────────────────────────────────────────────────────
 
-def make_hero(hero: Hero, name: str | None = None):
-    """A setting's ready-made hero, made like the game's own: level 3, with a healing potion."""
+def make_hero(hero: Hero, name: str | None = None, level: int = 3):
+    """A setting's ready-made hero (or partner), made like the game's own: level 3, with a healing potion."""
     from .character import build_character
-    ch = build_character(name or hero.name, hero.species, hero.cls, dict(hero.abilities), level=3,
+    ch = build_character(name or hero.name, hero.species, hero.cls, dict(hero.abilities), level=level,
                          background=hero.background, lineage=hero.lineage, background_gear=False,
                          buy=[("potion of healing", 50)])
     ch.pronouns = hero.pronouns
