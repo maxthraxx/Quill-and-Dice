@@ -13,7 +13,7 @@ import re
 
 from rich.markup import escape
 
-from . import actions, combat, journal, naming, rules, stories
+from . import actions, combat, hacking, journal, naming, rules, stories
 from .character import name_key
 from .data import equipment as E
 from .data import items as I
@@ -572,6 +572,34 @@ TOOLS: list[dict] = [
             "answer": {"type": "string", "description": "decide: your answer, in a sentence. It's true from now on."},
         }, "required": ["action"]},
     },
+    {
+        "name": "hack",
+        "description": "Only in a setting with hacking (<setting> says so): the player's hero (or partner) hacks a "
+                       "system with their hacking kit. The app rolls it, counts successes and the alarm, and says "
+                       "what happens. In a fight it costs their action, and effect changes the fight.",
+        "input_schema": {"type": "object", "properties": {
+            "system": {"type": "string", "description": "What's hacked, the same name each time: \"the lab door\", "
+                                                        "\"the plant's network\"."},
+            "security": {"type": "string", "enum": list(hacking.LEVELS),
+                         "description": "Needed the first time only (the app remembers it): open for one thing "
+                                        "(a door, a camera, the lights, a turret, a gun: nearly every hack in a "
+                                        "fight), guarded, secure, fortress for networks."},
+            "effect": {"type": "string", "enum": [e.replace(" ", "_") for e in hacking.EFFECTS],
+                       "description": "In a fight only: what the hack does once they're in."},
+            "target": {"type": "string", "description": "shut_a_door or jam: the enemy's name."},
+            "sees_in_dark": {"type": "array", "items": {"type": "string"},
+                             "description": "lights_out: enemies that see in the dark (darkvision): not blinded."},
+        }, "required": ["system"]},
+    },
+    {
+        "name": "install_upgrade",
+        "description": "Only in a game with a partner: the partner installs an upgrade file they carry (Hacking "
+                       "Module, Skill Module (a skill)) for good. It's used up. If their slots are full, remove "
+                       "names the one that comes out (or the player is asked).",
+        "input_schema": {"type": "object", "properties": {
+            "item": {"type": "string"}, "remove": {"type": "string"},
+        }, "required": ["item"]},
+    },
 ]
 
 # Somewhere private to think: every action takes an optional private_note (whose turn it is, what the enemies should
@@ -632,6 +660,8 @@ def _dispatch(state: GameState, dice: Dice, name: str, args: dict) -> tuple[str,
     who = turn if said is None or not state.the_partner else "partner" if said else "hero"
     if args.get("who") and state.the_partner and name == "request_roll" and _the_partner(state, args["who"]):
         who = "partner"  # (the partner rolls: asked of them like the hero)
+    if name == "install_upgrade" and state.the_partner:
+        who = "partner"  # (only partners are upgraded)
     was = state.acting
     state.act_as(who)  # (the GM's tools are the hero's, or the partner's on their turn or when it says for_partner)
     noted = journal.start(state, dice, "tool", [name, args])
@@ -1474,7 +1504,7 @@ def _end_player_turn(state, dice, a):
 
 # Tools that can be for the hero's partner instead of the hero, in a setting with partners (outside fights).
 FOR_PARTNER = ("damage_player", "heal_player", "set_condition", "change_inventory", "equip_item", "use_item",
-               "attune_item", "teach_spell")
+               "attune_item", "teach_spell", "hack")
 for _tool in TOOLS:
     if _tool["name"] in FOR_PARTNER:
         _tool["input_schema"]["properties"]["for_partner"] = {
@@ -1483,7 +1513,7 @@ for _tool in TOOLS:
                                               "turn it is."}
 _SCHEMAS = {t["name"]: t["input_schema"] for t in TOOLS}
 # Tools that act for the player: not while a roll the GM asked for is waiting (so no Bless before the save)
-_PLAYER_MOVES = {"player_attack", "player_cast", "end_player_turn", "move_player", "affect_enemy", "use_item",
+_PLAYER_MOVES = {"hack", "player_attack", "player_cast", "end_player_turn", "move_player", "affect_enemy", "use_item",
                  "equip_item", "player_action", "rest"}
 _HANDLERS = {
     "request_roll": _request_roll, "cancel_roll": _cancel_roll, "start_combat": _start_combat, "enemy_status": _enemy_status, "stabilize_player": _stabilize_player,
@@ -1495,4 +1525,7 @@ _HANDLERS = {
     "update_quest": _update_quest, "set_scene": _set_scene, "rest": _rest, "set_attitude": _set_attitude, "suggest_ideas": _suggest_ideas, "meet_person": _meet_person, "set_cover": _set_cover,
     "teach_spell": _teach_spell, "attune_item": _attune_item,
     "story": lambda state, dice, a: stories.gm_action(state, dice, a),
+    "hack": lambda state, dice, a: hacking.hack(state, dice, a.get("system", ""), a.get("security", ""),
+                                                a.get("effect", ""), a.get("target", ""), a.get("sees_in_dark")),
+    "install_upgrade": lambda state, dice, a: hacking.install(state, a.get("item", ""), a.get("remove", "")),
 }

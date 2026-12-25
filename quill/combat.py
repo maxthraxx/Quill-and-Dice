@@ -12,7 +12,7 @@ import re
 
 from rich.markup import escape as escape_markup
 
-from . import actions, naming, rules
+from . import actions, hacking, naming, rules
 from . import weapons as W
 from . import wondrous as WI
 from .actions import d20_test, gm_notes, with_notes
@@ -637,8 +637,13 @@ def _run_until_player(state: GameState, dice: Dice) -> list[Event]:
                 if enc.playing != c.id:  # (the player plays this companion's turn: wait for their commands)
                     events += _begin_played_turn(state, c)
                 return events + [_played_prompt(c)]
+            stuck = None if c.ally else hacking.hacked_turn(state, dice, c)  # (shut out by a hacked door)
             if c.ally:
-                events += ally_turn(state, dice, c)
+                events += ally_turn(state, dice, c) + hacking.turret_done(enc, c)
+            elif stuck is not None:
+                events += stuck
+            elif "jammed" in c.flags:  # (a hacked weapon: no shots or programs this turn)
+                events += _jammed_turn(state, dice, c)
             elif _goes_for_partner(state, dice, c):  # (its turn is against the partner: as if they were the hero)
                 name = state.the_partner.name
                 events.append(Event("combat", f"[dim]{c.name} goes for {escape_markup(name)}.[/dim]",
@@ -738,7 +743,8 @@ def end_turn(state: GameState, dice: Dice) -> list[Event]:
         for name, (kind, n) in list(m.flags.items()):
             if (kind == "end" and n <= enc.player_turns) or (kind == "rounds" and n <= enc.round):
                 del m.flags[name]
-                if name == "dazzle":  # (Color Spray's blindness lasts until the end of your next turn)
+                if name in ("dazzle", "lights out"):  # (Color Spray's blindness: until the end of your next turn;
+                    # the lights a hack put out, until the end of the next round)
                     _clear_condition(m, "blinded")
     enc.scintillating = max(0, enc.scintillating - 1)  # (a robe's colors: until the end of your next turn)
     enc.off_balance = False  # (an ettin's Morningstar: only until the end of the hero's next turn)
@@ -3317,6 +3323,22 @@ def _harmless(state: GameState, m: Combatant) -> list[Event]:
     return [Event("combat", f"[dim]{m.name} does nothing.[/dim]", f"{m.name} has no attack: it does nothing")]
 
 
+def _jammed_turn(state: GameState, dice: Dice, m: Combatant) -> list[Event]:
+    """An enemy's turn with its weapon jammed by a hack: only its hand-to-hand attacks work (and no specials)."""
+    del m.flags["jammed"]
+    attacks, specials = m.attacks, m.specials
+    m.attacks = [a for a in attacks if not a.get("ranged") and not a.get("spell")]
+    m.specials = []
+    events = [Event("combat", f"[dim]{m.name}'s weapon is jammed: no shots this turn.[/dim]",
+                    f"{m.name} is jammed (hacked): melee only this turn")]
+    try:
+        with state.acting_as("partner" if _goes_for_partner(state, dice, m) else "hero"):
+            events += monster_turn(state, dice, m)
+    finally:
+        m.attacks, m.specials = attacks, specials
+    return events
+
+
 def _goes_for_partner(state: GameState, dice: Dice, m: Combatant) -> bool:
     """Whether a monster spends this turn on the hero's partner: as likely as on the hero or any companion it could
     go for (and surely, if the partner is the only one of them still up)."""
@@ -3431,6 +3453,9 @@ def _ally_hurt(state: GameState, dice: Dice, a: Combatant, total: int, bonded: b
     if a.hp == 0 and "dominated" in a.flags:  # (a dominated enemy isn't a companion: it dies)
         a.status = "dead"
         events.append(Event("combat", f"[b #f7768e]{a.name} falls![/]", f"{a.name} dies"))
+    elif a.hp == 0 and "hacked" in a.flags:  # (a hacked turret or drone: wrecked)
+        a.status = "dead"
+        events.append(Event("combat", f"[b #f7768e]{a.name} is wrecked![/]", f"{a.name} (hacked) wrecked"))
     elif a.hp == 0 and "summoned" in a.flags:  # (a summoned creature vanishes, or falls back to bones or a chair)
         a.status = "dead"
         ch = state.character

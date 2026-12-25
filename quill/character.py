@@ -105,6 +105,8 @@ class Character:
     temp_hp: int = 0
     hit_dice: int = 1
     skill_profs: list[str] = field(default_factory=list)
+    tools: list[str] = field(default_factory=list)  # tools trained with by a feat (Skilled): the hacking kit
+    upgrades: list[str] = field(default_factory=list)  # a partner's installed upgrade files ("hacking module")
     save_profs: list[str] = field(default_factory=list)
     weapon_profs: list[str] = field(default_factory=list)
     armor: str | None = None
@@ -447,7 +449,7 @@ class Character:
                 and self.mod("STR") > self.mod(ab)):
             ab = "STR"
         parts = [(ab, self.mod(ab))]
-        if skill in self.skill_profs:
+        if skill in self.trained_skills:
             parts.append(("expertise", 2 * self.prof) if skill in self.expertise else ("proficiency", self.prof))
         elif self.cls == "bard" and self.level >= 2:  # Jack of All Trades
             parts.append(("jack of all trades", self.prof // 2))
@@ -456,6 +458,12 @@ class Character:
         extra = [(rules.titled(k), d["skill_bonus"][skill]) for k, d, _ in self.magic_items()
                  if skill in d.get("skill_bonus", {})]  # (Gloves of Thievery)
         return parts + self.item_parts("checks") + extra  # (a Luckstone)
+
+    @property
+    def trained_skills(self) -> list[str]:
+        """The skills they're trained in: their own, and any a partner's Skill Module gives them."""
+        added = [u[len("skill module ("):-1] for u in self.upgrades if u.startswith("skill module (")]
+        return self.skill_profs + [s for s in added if s not in self.skill_profs]
 
     def skill_bonus(self, skill: str) -> int:
         return sum(v for _, v in self.skill_parts(skill))
@@ -830,8 +838,13 @@ class Character:
             + "  (* proficient)")
         lines.append("Skills: " + ", ".join(
             f"{t(sk)} {signed(self.skill_bonus(sk))}"
-            + ("**" if sk in self.expertise and sk in self.skill_profs else "*" if sk in self.skill_profs else "")
+            + ("**" if sk in self.expertise and sk in self.skill_profs else "*" if sk in self.trained_skills else "")
             for sk in rules.SKILLS) + "  (* proficient, ** expertise)")
+        if self.tools or self.upgrades:
+            lines.append("Also: " + "; ".join(([f"trained with: {', '.join(t(x) for x in self.tools)}"]
+                                               if self.tools else [])
+                                              + ([f"upgrades installed: {', '.join(t(u) for u in self.upgrades)}"]
+                                                 if self.upgrades else [])) + ".")
         senses = [f"passive Perception {self.passive('perception')}", f"passive Insight {self.passive('insight')}",
                   f"passive Investigation {self.passive('investigation')}"]
         senses.append(f"darkvision {self.darkvision} ft" if self.darkvision else "no darkvision")
@@ -905,7 +918,7 @@ class Character:
         if "skilled" in self.feats:
             data = C.CLASSES[self.cls]
             usual = len(data["skills"]) + 2 + (1 if self.species_data.get("extra_skill") else 0)
-            short = usual + 3 - len(self.skill_profs)
+            short = usual + 3 - len(self.skill_profs) - len(self.tools)
             if short > 0:
                 self.skill_profs += skilled_picks(self.cls, self.skill_profs)[:min(3, short)]
         for f in self.feats:
@@ -992,7 +1005,12 @@ class Character:
         # skills: the class's picks, two from the background and one from the species (three more for Skilled)
         most = len(data["skills"]) + 2 + 1 + (3 if "skilled" in self.feats else 0) + (
             3 if data.get("lore_skills") and self.level >= 3 else 0)  # (College of Lore's Bonus Proficiencies)
+        from .hacking import TOOLS, slots, upgrade_of
+        self.tools = [x for x in dict.fromkeys(self.tools) if x in TOOLS][:3 if "skilled" in self.feats else 0]
+        most -= len(self.tools)  # (Skilled's picks: skills or tools)
         self.skill_profs = [sk for sk in dict.fromkeys(self.skill_profs) if sk in rules.SKILLS][:most]
+        ups = [upgrade_of(u) for u in dict.fromkeys(self.upgrades)]
+        self.upgrades = [k if k == "hacking module" else f"{k} ({s})" for k, s in (u for u in ups if u)][:slots(self)]
         # Only conditions and weapons the game knows (the screen looks each one up, and shows their names)
         self.conditions = [x for x in dict.fromkeys(self.conditions) if isinstance(x, str) and x in rules.CONDITIONS]
         self.condition_timers = {k: v for k, v in self.condition_timers.items() if k in self.conditions}

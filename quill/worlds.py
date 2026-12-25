@@ -87,6 +87,8 @@ class World:
     heroes: list[Hero] = field(default_factory=list)
     partner: bool = False  # every hero here has a partner, a second hero made with them ("Partner: yes")
     partners: list[Hero] = field(default_factory=list)  # ready-made ones
+    hacking: bool = False  # hacking is a rule here ("Hacking: yes"): the hacking kit, systems, upgrades
+    hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
     folder: str = ""
 
     def as_saved(self) -> dict:
@@ -96,7 +98,7 @@ class World:
                             for r in self.renames],
                 "removed": {k: list(v) for k, v in self.removed.items() if v},
                 "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
-                "partner": self.partner}
+                "partner": self.partner, "hacking": self.hacking, "hackers": list(self.hackers)}
 
 
 def _lines(text: str) -> list[str]:
@@ -409,6 +411,28 @@ def _clashes(world: World, problems: list[str]) -> None:
         world.lineages[sp] = list(dict.fromkeys(lineages))
 
 
+def _hackers(text: str, world: World, problems: list[str]) -> None:
+    """The "Trained in hacking:" line: classes and backgrounds (this world's names or D&D's) trained with the kit."""
+    if text and not world.hacking:
+        problems.append("world.md says who's \"Trained in hacking\", but not \"Hacking: yes\".")
+        return
+    for part in (p.strip(" .") for p in text.split(",")):
+        if not part:
+            continue
+        found = None
+        for kind in ("class", "background"):
+            real = naming.clean(part)
+            for r in world.renames:  # (the world's name, or the D&D one)
+                if r.kind == kind and naming.clean(r.new) == real:
+                    real = r.old
+            found = found or (known(kind, real) or (None,))[0]
+        if not found:
+            problems.append(f"world.md, Trained in hacking: the game doesn't know a class or background called "
+                            f"\"{part}\".")
+        elif found not in world.hackers:
+            world.hackers.append(found)
+
+
 def read(folder: Path) -> tuple[World | None, list[str]]:
     """A setting folder read into a World, and what's wrong with it in plain words (a setting with problems can't
     be played until they're fixed). Checked against the D&D names, whatever world the game is showing."""
@@ -438,11 +462,16 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
     title, intro, sections = _sections(texts["world.md"])
     problems = [] if title else ["world.md needs the setting's title on its first line, like \"# Fantasy\"."]
     world = World(title or folder.name[:TITLE_MAX], folder=folder.name)
-    blurb = []
+    blurb, hackers = [], ""
     for line in intro:
-        m = re.match(r"\s*partners?\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
-        if m:
-            world.partner = m.group(1).lower() in ("yes", "true")
+        m = re.match(r"\s*(partners?|hacking)\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
+        trained = re.match(r"\s*trained in hacking\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
+        if m and m.group(1).lower() == "hacking":
+            world.hacking = m.group(2).lower() in ("yes", "true")
+        elif m:
+            world.partner = m.group(2).lower() in ("yes", "true")
+        elif trained:
+            hackers = trained.group(1)
         elif line.strip():
             blurb.append(line.strip())
     world.blurb = _plain(" ".join(blurb))[:300]
@@ -459,6 +488,7 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
         if kind and name in texts:
             _other(name, texts[name], kind, world, problems)
     _clashes(world, problems)
+    _hackers(hackers, world, problems)
     if world.partners and not world.partner:
         problems.append("heroes.md has ready-made partners, but world.md doesn't say \"Partner: yes\".")
     for kind in ("class", "species", "background"):
@@ -541,6 +571,10 @@ GM as it is (The world, Tone, Places, Factions...).
 (Add a line "Partner: yes" under the title, and every hero in this world has a partner: a second hero you make
 with them, who levels up with them and that you play too. When a partner drops to 0 HP they're only knocked
 out, never gone for good.)
+
+(Add a line "Hacking: yes" under the title for a world with computers: hacking needs a Hacking Kit, and is an
+Intelligence check. Then a line like "Trained in hacking: Wizard, Rogue, Sage" says which classes and
+backgrounds are trained with the kit; partners can also install a Hacking Module to learn it.)
 
 heroes.md (if you want it)
 ## Classes
@@ -635,6 +669,10 @@ def gm_text(state: GameState) -> str:
         lines += ["", "Not in this world (never use them; the app refuses them):"]
         for kind, names in removed.items():
             lines.append(f"- {kind}: {', '.join(names)}")
+    from .hacking import gm_text as hacking_text
+    hacks = hacking_text(state)
+    if hacks:
+        lines += ["", hacks]
     return untagged("\n".join(lines).strip())
 
 

@@ -246,6 +246,10 @@ GEAR_NOTES = {
     "rations": "A day's dried food each; eat one a day", "waterskin": "Holds a day's water",
     "rope": "50 feet of hempen rope: climb, tie up a prisoner, haul",
     "thieves' tools": "Lockpicks and files: pick locks and disarm traps",
+    # (a setting with hacking: see quill/hacking.py)
+    "hacking kit": "Cables, a handheld and code-breakers: hack doors, cameras and networks (an INT check)",
+    "hacking module": "A partner's upgrade file: install it (/install) and they're trained with the hacking kit",
+    "skill module": "A partner's upgrade file: install it (/install) and they're trained in its skill",
 }
 _PROPS = {"light": "light (one in each hand)", "finesse": "uses STR or DEX", "thrown": "can be thrown",
           "two-handed": "needs both hands", "heavy": "heavy", "reach": "reaches 10 ft", "loading": "slow to load"}

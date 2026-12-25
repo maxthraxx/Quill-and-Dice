@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from . import journal, rules
+from . import journal, naming, rules
 from .data import classes as C
 from .data import origins as O
 from .data import equipment as E
@@ -1651,6 +1651,8 @@ def level_up(state: GameState) -> list[Event]:
                 ch.hp += 2 * (ch.level - 1)
             if feat == "resilient":
                 ch.save_profs += [ab for ab in raised if ab not in ch.save_profs]
+            if feat == "skilled":  # (only offered here in a world with hacking: the hacking kit is a pick)
+                notes += _skilled_picks(state)
         for ab, n in raised.items():
             before = ch.abilities[ab]
             ch.abilities[ab] = min(20, before + n)
@@ -1744,9 +1746,28 @@ def _pick_metamagic(ch) -> str:
     return left[i]
 
 
+def _skilled_picks(state: GameState) -> list[str]:
+    """Skilled, taken at a level-up: three skills or tools (the hacking kit, in a world with hacking)."""
+    from . import hacking
+    ch = state.character
+    picked = []
+    for n in range(3):
+        options = ([hacking.KIT] if hacking.on(state) and not hacking.trained(state, ch) else []) + [
+            s for s in rules.SKILLS if s not in ch.trained_skills]
+        if not options:
+            break
+        i = choose(f"⬆ Skilled: pick {3 - n} more", "Each pick trains you in a skill, or with the hacking kit.",
+                   [titled(o) for o in options], default=0)
+        pick = options[i if 0 <= i < len(options) else 0]
+        (ch.tools if pick == hacking.KIT else ch.skill_profs).append(pick)
+        picked.append(titled(pick))
+    return [f"trained in {', '.join(picked)}"] if picked else []
+
+
 def eligible_feats(ch) -> list[str]:
-    """Feats this hero could take instead of an Ability Score Improvement."""
-    out = []
+    """Feats this hero could take instead of an Ability Score Improvement (and Skilled, in a world with hacking:
+    it's how a hero learns the hacking kit)."""
+    out = [] if "skilled" in ch.feats or not (naming.current() or {}).get("hacking") else ["skilled"]
     for f in O.ASI_FEATS:
         need = O.FEATS[f].get("needs")
         if f in ch.feats or (need == "spellcasting" and not ch.spell_ability) or \

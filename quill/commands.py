@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from rich.markup import escape
 
-from . import actions, combat, journal, rules, settings, spellbook
+from . import actions, combat, hacking, journal, naming, rules, settings, spellbook
 from .data import classes as C
 from .data import equipment as E
 from .data import items as I
@@ -85,6 +85,15 @@ def help_text(ch, who: str = "<name>") -> str:
     if ch.cls == "wizard":
         lines.append("  [b #7aa2f7]/copy spell scroll (fireball)[/]   Copy a scroll into your spellbook (2 h, 50 GP "
                      "a level)")
+    world = naming.current() or {}
+    if world.get("partner"):
+        lines.append("  [b #7aa2f7]/partner[/]               Play your partner, or your hero again   [dim](F3 does it "
+                     "too)[/dim]")
+    if world.get("hacking"):
+        lines.append("  [b #7aa2f7]/hack[/]                  The systems you've hacked, and how far in   [dim](/hack "
+                     "the door tries again)[/dim]")
+    if world.get("hacking") and world.get("partner"):
+        lines.append("  [b #7aa2f7]/install hacking module[/]   Install an upgrade file into your partner, for good")
     signout = ("\n  [b #7aa2f7]/signout[/]               Sign the game out of ChatGPT"
                if chatgpt_login.signed_in() else "")
     cmd = f"/control {who}"
@@ -530,6 +539,41 @@ def c_story(state, dice, arg):
     from .worlds import setting_text
     setting = setting_text(state)
     return Outcome([Event("system", (setting + "\n" if setting else "") + story_text(state))])
+
+
+def c_hack(state, dice, arg):
+    """/hack: the systems hacked so far, and how far in; /hack <system> tries one again (the GM names a new one's
+    security first, by the hack tool)."""
+    if not hacking.on(state):
+        return Outcome([error("There's no hacking in this world.")])
+    if arg.strip():
+        sys = hacking.system(state, arg)
+        if not sys:
+            return Outcome([error(f"No system called that yet: say what you hack, and the GM sets it up. "
+                                  f"({', '.join(s['name'] for s in state.systems.values()) or 'none so far'})")])
+        return Outcome(hacking.hack(state, dice, sys["name"]))
+    ch = state.character
+    kit = "has a hacking kit" if hacking.has_kit(ch) else "[#f7768e]has no hacking kit[/]"
+    bonus = sum(v for _, v in hacking.bonus(state, ch))
+    trained = "trained" if hacking.trained(state, ch) else "untrained"
+    lines = [f"💻 [b]Hacking[/b]: {escape(ch.name)} {kit}, {trained}: {bonus:+d} to hack."]
+    lines += [f"  • {escape(s['name'])}: {hacking.describe(s)}" for s in state.systems.values()] or [
+        "  [dim]Nothing hacked yet. Say what you hack, like \"I hack the door\".[/dim]"]
+    if state.the_partner:
+        p = state.character if state.acting == "partner" else state.the_partner
+        lines.append(f"  [dim]{escape(p.name)}'s upgrades ({len(p.upgrades)}/{hacking.slots(p)} slots): "
+                     f"{escape(', '.join(hacking.shown(u) for u in p.upgrades)) or 'none yet'}[/dim]")
+    return Outcome([Event("system", "\n".join(lines))])
+
+
+def c_install(state, dice, arg):
+    """/install <upgrade file>: the partner installs it, for good."""
+    if not state.the_partner:
+        return Outcome([error("Only a partner can be upgraded.")])
+    if not arg.strip():
+        return Outcome([error("Install what? Like /install hacking module.")])
+    with state.acting_as("partner"):
+        return Outcome(hacking.install(state, arg.strip()))
 
 
 def c_partner(state, dice, arg):
@@ -1324,6 +1368,7 @@ COMMANDS = {
     "ideas": c_ideas, "inventory": c_inventory, "skills": c_skills, "copy": c_copy, "settings": c_settings,
     "abilities": c_abilities, "quests": c_quests, "attune": c_attune, "unattune": c_unattune, "order": c_order,
     "party": c_party, "ready": c_ready, "control": c_control, "story": c_story, "partner": c_partner,
+    "hack": c_hack, "install": c_install,
 }
 # Commands that work on a companion's turn that the player is playing (with the look-ups while rolling).
 PLAYING = {"attack", "end", "ready", "order", "party", "control", "people", "help"}

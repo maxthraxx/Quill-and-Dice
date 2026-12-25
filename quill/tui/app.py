@@ -36,6 +36,7 @@ from .. import (
     commands,
     creation,
     gm_local,
+    hacking,
     naming,
     rules,
     settings,
@@ -167,8 +168,12 @@ class CharacterSheet(VerticalScroll):
                                  classes="ability")
 
         yield Static("/SKILLS", classes="section-title")
-        for skill in c.skill_profs:
+        for skill in c.trained_skills:
             yield Static(f"[#e0af68]•[/] {titled(skill):<16} [b]{c.skill_bonus(skill):+d}[/b]", classes="row")
+        if c.upgrades or (self.state.acting == "partner" and hacking.on(self.state)):  # (a partner: code, upgraded)
+            yield Static(f"/UPGRADES [dim]{len(c.upgrades)}/{hacking.slots(c)}[/dim]", classes="section-title")
+            for up in c.upgrades:
+                yield Static(f"[#7dcfff]💾[/] {escape(hacking.shown(up))}", classes="row")
 
         res = c.resources()
         # (a feat with uses, like Magic Initiate's free spell, is already a line above: listed once)

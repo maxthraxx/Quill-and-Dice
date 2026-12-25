@@ -153,7 +153,8 @@ ASI_FEATS = ["tough", "resilient", "war caster", "sharpshooter", "great weapon m
 FEAT_BRIEF = {"tough": "+2 max HP per level", "resilient": "+1 to an ability and its saves",
               "war caster": "+1 INT/WIS/CHA, hold concentration", "sharpshooter": "+1 DEX, shoot up close freely",
               "great weapon master": "+1 STR, heavy weapons hit harder", "alert": "+proficiency to initiative",
-              "savage attacker": "roll weapon damage twice, keep the best"}
+              "savage attacker": "roll weapon damage twice, keep the best",
+              "skilled": "three more skills (or the hacking kit)"}
 
 # What the Magic Initiate feat grants here (from the spells this app implements).
 MAGIC_INITIATE = {"cleric": {"cantrips": ["guidance", "sacred flame"], "spell": "bless"},

@@ -198,7 +198,26 @@ def _world(saved) -> dict:
     w["lineages"] = {k: [x for x in v if isinstance(x, str)] for k, v in lineages.items()
                      if isinstance(k, str) and isinstance(v, list)}
     w["partner"] = saved.get("partner") is True
+    w["hacking"] = saved.get("hacking") is True
+    w["hackers"] = [h for h in saved.get("hackers") or [] if isinstance(h, str)] if isinstance(
+        saved.get("hackers"), list) else []
     return w
+
+
+def _systems(saved) -> dict:
+    """The hacked systems from a save, as the game writes them (a hand-edited one that isn't is left out)."""
+    from .hacking import FAILS, LEVELS
+    out = {}
+    for key, s in (saved.items() if isinstance(saved, dict) else []):
+        if not (isinstance(key, str) and isinstance(s, dict) and s.get("level") in LEVELS
+                and isinstance(s.get("name"), str)):
+            continue
+        need = LEVELS[s["level"]][1]
+        num = (lambda v, top: max(0, min(top, v)) if isinstance(v, int) and not isinstance(v, bool) else 0)
+        out[key[:60]] = {"name": s["name"][:60], "level": s["level"], "wins": num(s.get("wins"), need - 1),
+                         "fails": num(s.get("fails"), FAILS), "open": s.get("open") is True,
+                         "locked": num(s.get("locked"), 10 ** 6)}
+    return dict(list(out.items())[:200])
 
 
 def _tidy(npc: NPC) -> NPC:
@@ -247,6 +266,7 @@ class GameState:
     # The setting (world) this hero lives in (worlds.begin), or {} for plain Fantasy: its title, the GM's guide,
     # its names for things and what isn't in it. A copy, so editing the setting's folder doesn't change this game.
     world: dict = field(default_factory=dict)
+    systems: dict = field(default_factory=dict)  # what's been hacked: name -> its security and how far in (hacking)
     # The hero's partner, in a setting that has them: a second hero, made with the first, who levels with them. Out
     # of a save, `character` is whoever the player is acting as (the sheet on screen): acting is "hero" or
     # "partner", and while it's "partner" the two swap places (see act_as). Saved the right way round.
@@ -499,7 +519,7 @@ class GameState:
             "chatgpt_history": self.chatgpt_history,
             "last_long_rest": self.last_long_rest, "cover": self.cover, "in_water": self.in_water,
             "former_companions": self.former_companions, "replies": self.replies, "xp_awards": self.xp_awards,
-            "treasure": self.treasure, "story": self.story, "world": self.world,
+            "treasure": self.treasure, "story": self.story, "world": self.world, "systems": self.systems,
         }
 
     @classmethod
@@ -533,7 +553,7 @@ class GameState:
                                                      and len(e) == 2 and all(isinstance(x, int) for x in e))],
             treasure=[e for e in d.get("treasure") or [] if isinstance(e, list) and len(e) == 3
                       and all(isinstance(x, int | float) and not isinstance(x, bool) for x in e)],
-            story=_story(d.get("story")), world=_world(d.get("world")),
+            story=_story(d.get("story")), world=_world(d.get("world")), systems=_systems(d.get("systems")),
             partner=Character.from_dict(d["partner"]) if isinstance(d.get("partner"), dict) else None,
         )
         for entry in st.log:  # older saves have emoji the game no longer uses (NEWER_EMOJI)
