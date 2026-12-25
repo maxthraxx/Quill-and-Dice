@@ -234,6 +234,8 @@ def kind_of(name: str) -> str:
 GEAR_NOTES = {
     "arcane focus": "A crystal, orb or wand a wizard, sorcerer or warlock casts spells through",
     "arrows": "Ammunition for a bow", "bolts": "Ammunition for a crossbow", "quiver": "Holds your arrows",
+    "bullets": "Ammunition for a pistol, musket or gun", "sling bullets": "Ammunition for a sling",
+    "needles": "Ammunition for a blowgun",
     "ball bearings": "Spill them on the floor: anyone crossing may slip and fall",
     "bedroll": "Sleeping gear for nights outdoors", "blanket": "Keeps you warm at night",
     "book": "Blank pages, or one to read", "spellbook": "A wizard's spells: lose it and you can't prepare new ones",

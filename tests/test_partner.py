@@ -349,3 +349,30 @@ def test_until_your_next_turn_means_the_next_turn_of_whoever_did_it(tmp_path):
     s.encounter.action_used = True
     commands.handle(s, d, "/end")  # (the end of Wisp's does)
     assert "dazzle" not in goblin.flags
+
+
+def test_a_world_and_its_ready_made_heroes_can_say_what_gear_they_start_with(tmp_path):
+    folder = tmp_path / "Partnered Marches"
+    partnered_world(tmp_path)
+    world_md = (folder / "world.md").read_text().replace("Partner: yes\n", "Partner: yes\nStarting gear: Hooded "
+                                                          "Lantern, 2 Torches\n")
+    (folder / "world.md").write_text(world_md)
+    heroes = (folder / "heroes.md").read_text().replace("Abilities: STR 8,", "Gear: rope x2\nAbilities: STR 8,")
+    (folder / "heroes.md").write_text(heroes)
+    world, problems = worlds.read(folder)
+    assert problems == [] and world.gear == [("hooded lantern", 1), ("torch", 2)]
+    wisp = world.partners[0]
+    assert wisp.gear == [("rope", 2)] and "rope" not in wisp.backstory.lower()
+    plain = worlds.make_hero(world.heroes[0])  # (Mara's own kit: no hooded lantern)
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    s.partner = worlds.make_hero(wisp)
+    worlds.begin(s, world)
+    torches = plain.find_item("torch").qty if plain.find_item("torch") else 0
+    assert not plain.find_item("hooded lantern") and s.hero.find_item("hooded lantern")
+    assert s.hero.find_item("torch").qty == torches + 2 and s.the_partner.find_item("hooded lantern")
+    assert s.the_partner.find_item("rope").qty >= 2
+    (folder / "world.md").write_text(world_md.replace("2 Torches", "Revolver, Vorpal Sword, Moon Rocks"))
+    s.hero.items = []
+    _, problems = worlds.read(folder)
+    assert any("modern gun" in p for p in problems) and any("too rare" in p for p in problems)
+    assert any("doesn't know any gear called \"Moon Rocks\"" in p for p in problems)

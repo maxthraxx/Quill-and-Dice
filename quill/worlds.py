@@ -73,6 +73,7 @@ class Hero:
     pronouns: str
     abilities: dict[str, int]
     backstory: str = ""
+    gear: list = field(default_factory=list)  # (D&D name, how many) they start with, from a "Gear:" line
 
 
 @dataclass
@@ -90,6 +91,7 @@ class World:
     hacking: bool = False  # hacking is a rule here ("Hacking: yes"): the hacking kit, systems, upgrades
     hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
     guns: bool = False  # modern guns are here ("Guns: yes"): handguns, rifles... that hold a few shots and reload
+    gear: list = field(default_factory=list)  # (D&D name, how many) every new hero and partner starts with
     folder: str = ""
 
     def as_saved(self) -> dict:
@@ -329,12 +331,15 @@ def _hero(name: str, body: list[str], world: World, problems: list[str]) -> Hero
         problems.append(f"{where}: {titled_kind(gone[0][0])} {gone[0][1]} is listed as Not in this world.")
         return None
     abilities: dict[str, int] = {}
-    rest = []
+    rest, gear = [], []
     for line in lines[1:]:
         m = re.match(r"abilities\s*:\s*(.+)", line, re.IGNORECASE)
+        g = re.match(r"gear\s*:\s*(.+)", line, re.IGNORECASE)
         if m:
             for ab, n in re.findall(r"\b(STR|DEX|CON|INT|WIS|CHA)\b\s*[:=]?\s*(\d+)", m.group(1), re.IGNORECASE):
                 abilities[ab.upper()] = int(n)
+        elif g:
+            gear = [g.group(1)]  # (checked once every file is read: gear.md may rename it)
         else:
             rest.append(line)
     if sorted(abilities.values(), reverse=True) != STANDARD_ARRAY or set(abilities) != set(ABILITIES):
@@ -346,7 +351,41 @@ def _hero(name: str, body: list[str], world: World, problems: list[str]) -> Hero
         problems.append(f"{where}: the backstory is too long: at most {BACKSTORY_MAX} characters.")
         return None
     return Hero(name[:40], cls, sp, lineage, background, pronouns.group(1).lower() if pronouns else "they/them",
-                abilities, backstory)
+                abilities, backstory, gear)
+
+
+GEAR_MOST = 12  # different things on a "Starting gear:" or "Gear:" line
+GEAR_EACH = 100  # of one thing (bullets, arrows)
+
+
+def _gear_line(text: str, where: str, world: World, problems: list[str]) -> list[tuple[str, int]]:
+    """A "Starting gear:" or "Gear:" line: "Hacking Kit, Handgun, 30 Bullets" -> [(D&D name, how many)].
+    Things the game knows, in this world's names or D&D's: ordinary gear and common magic items, nothing the
+    world leaves out (and modern guns only with "Guns: yes")."""
+    from .data.equipment import WEAPONS
+    out: dict[str, int] = {}
+    for part in [p.strip(" .") for p in text.split(",") if p.strip(" .")][:GEAR_MOST]:
+        m = re.fullmatch(r"(?:(\d+)\s*[x×]?\s+)?(.+?)(?:\s*[x×]\s*(\d+))?", part, re.IGNORECASE)
+        qty = int(m.group(1) or m.group(3) or 1)
+        name = naming.clean(m.group(2))
+        for r in world.renames:  # (the world's name, or the D&D one)
+            if r.kind == "gear" and naming.clean(r.new) == name:
+                name = r.old
+        found = _gear(name) or next((_gear(name[:-n]) for n in (1, 2) if qty > 1 and _gear(name[:-n])), None)
+        # ("2 Daggers", "2 Torches")
+        if not found:
+            problems.append(f"{where}: the game doesn't know any gear called \"{m.group(2)}\".")
+            continue
+        real = found[0]
+        if real in world.removed.get("gear", []) or (WEAPONS.get(real, {}).get("reload") and not world.guns):
+            problems.append(f"{where}: {m.group(2)} " + ("is listed as Not in this world." if not WEAPONS.get(
+                real, {}).get("reload") or world.guns else "is a modern gun: add a line \"Guns: yes\" to world.md."))
+            continue
+        if I.rarity(real) not in (None, "common"):
+            problems.append(f"{where}: {m.group(2)} is magic, and too rare to start with (only common magic items).")
+            continue
+        out[real] = min(GEAR_EACH, out.get(real, 0) + max(1, qty))
+    return list(out.items())
 
 
 def titled_kind(kind: str) -> str:
@@ -463,11 +502,14 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
     title, intro, sections = _sections(texts["world.md"])
     problems = [] if title else ["world.md needs the setting's title on its first line, like \"# Fantasy\"."]
     world = World(title or folder.name[:TITLE_MAX], folder=folder.name)
-    blurb, hackers = [], ""
+    blurb, hackers, gear = [], "", ""
     for line in intro:
         m = re.match(r"\s*(partners?|hacking|guns)\s*[:=]\s*(yes|no|true|false)\b", _plain(line), re.IGNORECASE)
         trained = re.match(r"\s*trained in hacking\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
-        if m and m.group(1).lower() == "hacking":
+        starting = re.match(r"\s*starting gear\s*[:=]\s*(.+)", _plain(line), re.IGNORECASE)
+        if starting:
+            gear = starting.group(1)
+        elif m and m.group(1).lower() == "hacking":
             world.hacking = m.group(2).lower() in ("yes", "true")
         elif m and m.group(1).lower() == "guns":
             world.guns = m.group(2).lower() in ("yes", "true")
@@ -492,6 +534,9 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
             _other(name, texts[name], kind, world, problems)
     _clashes(world, problems)
     _hackers(hackers, world, problems)
+    world.gear = _gear_line(gear, "world.md, Starting gear", world, problems) if gear else []
+    for h in world.heroes + world.partners:
+        h.gear = _gear_line(h.gear[0], f"heroes.md, {h.name}'s Gear", world, problems) if h.gear else []
     if world.partners and not world.partner:
         problems.append("heroes.md has ready-made partners, but world.md doesn't say \"Partner: yes\".")
     for kind in ("class", "species", "background"):
@@ -582,6 +627,10 @@ backgrounds are trained with the kit; partners can also install a Hacking Module
 (Add a line "Guns: yes" for a world with modern guns: the Handgun, Revolver, Rifle, Shotgun and Automatic
 Rifle. Each holds a few shots, and reloading is a Bonus Action. The old Pistol and Musket are in every world.)
 
+(Add a line like "Starting gear: Lantern, 2 Torches" and every new hero here, and their partner, starts with it
+on top of their class's gear. A ready-made hero in heroes.md can have their own line too, like "Gear: Handgun,
+30 Bullets".)
+
 heroes.md (if you want it)
 ## Classes
 - Ranger = Hunter
@@ -635,6 +684,8 @@ def make_hero(hero: Hero, name: str | None = None, level: int = 3):
     ch = build_character(name or hero.name, hero.species, hero.cls, dict(hero.abilities), level=level,
                          background=hero.background, lineage=hero.lineage, background_gear=False,
                          buy=[("potion of healing", 50)])
+    for item, qty in hero.gear:  # (their own, from heroes.md)
+        ch.add_item(item, qty)
     ch.pronouns = hero.pronouns
     ch.backstory = hero.backstory
     ch.remember_backstory_names()
@@ -642,9 +693,13 @@ def make_hero(hero: Hero, name: str | None = None, level: int = 3):
 
 
 def begin(state: GameState, world: World | None) -> None:
-    """A new hero's game is in this world (None: plain Fantasy, with no setting)."""
+    """A new hero's game is in this world (None: plain Fantasy, with no setting). They, and their partner, get
+    the gear every hero here starts with."""
     state.world = world.as_saved() if world else {}
     naming.use(state.world)
+    for ch in (state.character, state.partner):
+        for item, qty in (world.gear if world and ch else []):
+            ch.add_item(item, qty)
 
 
 def use(state: GameState) -> None:
