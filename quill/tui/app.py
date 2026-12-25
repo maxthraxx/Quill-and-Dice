@@ -57,6 +57,7 @@ from ..character import (
     premade,
 )
 from ..data import equipment as E
+from ..data import origins as O
 from ..data import spells as S
 from ..dice import Dice
 from ..events import Event, error
@@ -1213,7 +1214,8 @@ class DungeonApp(App):
                 classes = [titled(c) for c in h.classes or [h.cls]]
                 kind = classes[0] if len(classes) == 1 else f"{', '.join(classes[:-1])} or {classes[-1]}"
                 who = f"{titled(h.lineage if h.species == 'elf' and h.lineage else h.species)} {kind}"
-                about = f"{who}, {titled(h.background)}. {h.backstory.split('. ')[0].rstrip('.')}."
+                about = (f"{who}" + ("" if len(classes) > 1 else f", {titled(h.background)}")  # (versions: it's
+                         + f". {h.backstory.split('. ')[0].rstrip('.')}.")  # their label already)
                 name = " / ".join(n.split()[0] for n, _ in h.names) if len(h.names) > 1 else h.name
                 out.append((classes[0] if len(classes) == 1 else titled(h.background), name, about,
                             lambda n, h=h, **pick: worlds.make_hero(h, n, **pick)))
@@ -1243,7 +1245,9 @@ class DungeonApp(App):
                  else "\n\nYour current game stays saved: /load switches back to it.")
         if page < len(book) - 1:
             body += f"\nMore on the next page: {', '.join(heroes[h][0] for h in book[page + 1])}."
-        body += "\nOr build your own: choose species, background, scores and skills."
+        species = [sp for sp in O.SPECIES if naming.allowed("species", sp)]
+        body += ("\nOr build your own: choose " + ("species, " if len(species) > 1 else "")
+                 + "background, scores and skills.")
         labels = [f"{heroes[h][0]}: {heroes[h][1]}" for h in order] + ([flip] if flip else [])
         labels.append("Build your own hero")
         labels.append(f"Cancel (start as {self.state.character.name})" if first else "Cancel")
