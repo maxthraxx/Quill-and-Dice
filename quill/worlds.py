@@ -75,6 +75,9 @@ class Hero:
     backstory: str = ""
     gear: list = field(default_factory=list)  # (D&D name, how many) they start with, from a "Gear:" line
     partner: bool = False  # one of the ready-made partners
+    names: list = field(default_factory=list)  # [name, pronouns] for each pronoun the player can pick (or one)
+    classes: list = field(default_factory=list)  # the classes the player can pick for them (or just cls)
+    class_abilities: dict = field(default_factory=dict)  # class -> its own scores ("Rogue abilities: ...")
 
 
 @dataclass
@@ -339,11 +342,32 @@ def _hero(name: str, body: list[str], world: World, problems: list[str], partner
         problems.append(f"{where}: needs a line like \"Hunter, Marcher, Gravedigger (she/her)\".")
         return None
     pronouns = re.search(r"\(([a-z]+/[a-z]+(?:/[a-z]+)?)\)", lines[0], re.IGNORECASE)
+    named = [(n.strip(" ."), p.lower()) for n, p in
+             re.findall(r"([^()/]+?)\s*\(([A-Za-z]+/[A-Za-z]+(?:/[A-Za-z]+)?)\)", name)]
+    if named:  # ("### Ruth Calder (she/her) / Gideon Brandt (he/him)": a name for each pronoun the player picks)
+        name = named[0][0]
+        pronouns = None
     parts = [p.strip(" .") for p in re.sub(r"\([^)]*/[^)]*\)", "", lines[0]).split(",")]
     if len(parts) != 3 or not all(parts):
         problems.append(f"{where}: the first line should be class, species, background (pronouns), like "
                         "\"Hunter, Marcher, Gravedigger (she/her)\".")
         return None
+    choices = [c.strip(" .") for c in re.split(r"\s+or\s+|\s*/\s*", parts[0], flags=re.IGNORECASE) if c.strip(" .")]
+    classes: list[str] = []
+    for part in choices[1:]:  # ("Rogue or Fighter or Monk": the player picks)
+        real = naming.clean(part)
+        for r in world.renames:
+            if r.kind == "class" and naming.clean(r.new) == real:
+                real = r.old
+        found = known("class", real)
+        if not found:
+            problems.append(_unknown("class", part, where))
+            return None
+        if found[0] in world.removed.get("class", []):
+            problems.append(f"{where}: Class {found[0]} is listed as Not in this world.")
+            return None
+        classes.append(found[0])
+    parts[0] = choices[0] if choices else parts[0]
     picked = []
     for kind, part in zip(("class", "species", "background"), parts):
         real = naming.clean(part)
@@ -369,28 +393,49 @@ def _hero(name: str, body: list[str], world: World, problems: list[str], partner
     if gone:
         problems.append(f"{where}: {titled_kind(gone[0][0])} {gone[0][1]} is listed as Not in this world.")
         return None
+    classes = list(dict.fromkeys([cls, *classes]))
     abilities: dict[str, int] = {}
+    own: dict[str, dict[str, int]] = {}  # ("Rogue abilities: ...": one class's own scores)
     rest, gear = [], []
     for line in lines[1:]:
-        m = re.match(r"abilities\s*:\s*(.+)", line, re.IGNORECASE)
+        m = re.match(r"(?:(.+?)\s+)?abilities\s*:\s*(.+)", line, re.IGNORECASE)
         g = re.match(r"gear\s*:\s*(.+)", line, re.IGNORECASE)
         if m:
-            for ab, n in re.findall(r"\b(STR|DEX|CON|INT|WIS|CHA)\b\s*[:=]?\s*(\d+)", m.group(1), re.IGNORECASE):
-                abilities[ab.upper()] = int(n)
+            scores = {ab.upper(): int(n) for ab, n in re.findall(r"\b(STR|DEX|CON|INT|WIS|CHA)\b\s*[:=]?\s*(\d+)",
+                                                                 m.group(2), re.IGNORECASE)}
+            if not m.group(1):
+                abilities = scores
+                continue
+            real = naming.clean(m.group(1))
+            for r in world.renames:
+                if r.kind == "class" and naming.clean(r.new) == real:
+                    real = r.old
+            if real not in classes:
+                problems.append(f"{where}: \"{m.group(1)} abilities\", but {m.group(1)} isn't one of their classes.")
+                return None
+            own[real] = scores
         elif g:
             gear = [g.group(1)]  # (checked once every file is read: gear.md may rename it)
         else:
             rest.append(line)
-    if sorted(abilities.values(), reverse=True) != STANDARD_ARRAY or set(abilities) != set(ABILITIES):
-        problems.append(f"{where}: the abilities should be the six scores 15, 14, 13, 12, 10 and 8, one each, in "
-                        "any order, like \"Abilities: STR 12, DEX 15, CON 13, INT 10, WIS 14, CHA 8\".")
-        return None
+    from .character import PREMADES
+    for c in classes:  # (a class with no scores of its own: the line for all, or the game's own ready-made one's)
+        own.setdefault(c, abilities or (dict(PREMADES[c][2]["abilities"]) if len(classes) > 1 else {}))
+    for c, scores in own.items():
+        if sorted(scores.values(), reverse=True) != STANDARD_ARRAY or set(scores) != set(ABILITIES):
+            problems.append(f"{where}: the abilities should be the six scores 15, 14, 13, 12, 10 and 8, one each, in "
+                            "any order, like \"Abilities: STR 12, DEX 15, CON 13, INT 10, WIS 14, CHA 8\"" + (
+                                f" (for {c.title()})." if len(classes) > 1 else "."))
+            return None
+    abilities = own[cls]
     backstory = " ".join(rest)
     if len(backstory) > BACKSTORY_MAX:
         problems.append(f"{where}: the backstory is too long: at most {BACKSTORY_MAX} characters.")
         return None
-    return Hero(name[:40], cls, sp, lineage, background, pronouns.group(1).lower() if pronouns else "they/them",
-                abilities, backstory, gear, partner)
+    said = pronouns.group(1).lower() if pronouns else "they/them"
+    names = [[n[:40], p] for n, p in named] or [[name[:40], said]]
+    return Hero(names[0][0], cls, sp, lineage, background, names[0][1], abilities, backstory, gear, partner,
+                names, classes, own if len(classes) > 1 else {})
 
 
 GEAR_MOST = 12  # different things on a "Starting gear:" or "Gear:" line
@@ -543,7 +588,7 @@ def _only(who: str, kind: str, text: str, world: World, problems: list[str]) -> 
 
 def _fits(h: Hero, who: str, world: World, problems: list[str]) -> None:
     """A ready-made hero (or partner) is one of the classes and species heroes (or partners) can be here."""
-    for kind, real in (("class", h.cls), ("species", h.species)):
+    for kind, real in [*(("class", c) for c in h.classes or [h.cls]), ("species", h.species)]:
         only = world.only.get(who, {}).get(kind)
         if only and real not in only:
             shown = {r.old.split(" (")[0]: r.new for r in world.renames if r.kind == kind}
@@ -722,6 +767,13 @@ Rifle. Each holds a few shots, and reloading is a Bonus Action. The old Pistol a
 only be those (in this world's names or D&D's); "Partner classes:" and "Partner species:" lines do the same for
 partners. Leave them out and anything not marked Not in this world is allowed.)
 
+(A ready-made hero can come in a few versions the player picks from: give a name for each pronoun in the
+heading, and the classes with "or", like
+### Ruth Calder (she/her) / Gideon Brandt (he/him) / Rowan Sato (they/them)
+Rogue or Fighter or Monk, Human, Sage
+The player picks the pronouns (and so the name), then the class. A line like "Rogue abilities: STR 8, DEX 15..."
+gives one class its own scores; without one, a class gets the game's usual scores for it.)
+
 (In a world with partners, a "## Partner models" section in heroes.md, with lines like "- Dwarf = Security
 model: tough, resists viruses", makes each partner of that species that model: a partner's sheet shows the
 model, while a hero of that species keeps its own name. A ready-made partner can name its model in place of the
@@ -778,15 +830,19 @@ Touch). The GM uses your world's names, and the game's rules still decide every 
 
 # ── Playing in one ───────────────────────────────────────────────────────────
 
-def make_hero(hero: Hero, name: str | None = None, level: int = 3):
-    """A setting's ready-made hero (or partner), made like the game's own: level 3, with a healing potion."""
+def make_hero(hero: Hero, name: str | None = None, level: int = 3, who: int = 0, cls: str | None = None):
+    """A setting's ready-made hero (or partner), made like the game's own: level 3, with a healing potion. who:
+    which of their names (and its pronouns) the player picked; cls: which of their classes."""
     from .character import build_character
-    ch = build_character(name or hero.name, hero.species, hero.cls, dict(hero.abilities), level=level,
-                         background=hero.background, lineage=hero.lineage, background_gear=False,
+    cls = cls if cls in (hero.classes or [hero.cls]) else hero.cls
+    names = hero.names or [[hero.name, hero.pronouns]]
+    picked_name, pronouns = names[who] if 0 <= who < len(names) else names[0]
+    ch = build_character(name or picked_name, hero.species, cls, dict(hero.class_abilities.get(cls) or hero.abilities),
+                         level=level, background=hero.background, lineage=hero.lineage, background_gear=False,
                          buy=[("potion of healing", 50)])
     for item, qty in hero.gear:  # (their own, from heroes.md)
         ch.add_item(item, qty)
-    ch.pronouns = hero.pronouns
+    ch.pronouns = pronouns
     ch.is_partner = hero.partner
     ch.backstory = hero.backstory
     ch.remember_backstory_names()

@@ -1196,9 +1196,13 @@ class DungeonApp(App):
         if self._world and self._world.heroes:
             out = []
             for h in self._world.heroes:
-                who = f"{titled(h.lineage if h.species == 'elf' and h.lineage else h.species)} {titled(h.cls)}"
+                classes = h.classes or [h.cls]
+                kind = " or ".join(titled(c) for c in classes)
+                who = f"{titled(h.lineage if h.species == 'elf' and h.lineage else h.species)} {kind}"
                 about = f"{who}, {titled(h.background)}. {h.backstory.split('. ')[0].rstrip('.')}."
-                out.append((titled(h.cls), h.name, about, lambda n, h=h: worlds.make_hero(h, n)))
+                name = " / ".join(n.split()[0] for n, _ in h.names) if len(h.names) > 1 else h.name
+                out.append((titled(h.cls) if len(classes) == 1 else f"{len(classes)} classes", name, about,
+                            lambda n, h=h, **pick: worlds.make_hero(h, n, **pick)))
             return out
         out = []
         for cls, (name, about, kw) in PREMADES.items():
@@ -1241,31 +1245,74 @@ class DungeonApp(App):
             if i is None or i > build:
                 self._cancel_new_game(first)
                 return
-            self._name_hero(order[i], first)
+            self._hero_versions(order[i], first)
 
         self.push_screen(ChoicePrompt("⚔ Choose your hero", body, labels), picked)
 
-    def _name_hero(self, hero: int, first: bool, name: str | None = None) -> None:
+    def _setting_hero(self, hero: int):
+        """The setting's ready-made hero behind this place in the list (None: one of the game's own)."""
+        heroes = self._world.heroes if self._world and self._world.heroes else []
+        return heroes[hero] if hero < len(heroes) else None
+
+    def _hero_versions(self, hero: int, first: bool, pick: dict | None = None) -> None:
+        """A ready-made hero who comes in versions: the pronouns (and so the name), then the class."""
+        h, pick = self._setting_hero(hero), dict(pick or {})
+        back = (lambda: self._pick_hero(first, hero // creation.PER_PAGE))
+        if h and len(h.names) > 1 and "who" not in pick:
+            def chose(i: int | None) -> None:
+                if i is None or i >= len(h.names):
+                    back()
+                    return
+                self._hero_versions(hero, first, {**pick, "who": i})
+            self.push_screen(ChoicePrompt("👤 Who are they?", "The same hero, with the pronouns you'd like:",
+                                          [f"{n} ({p})" for n, p in h.names] + ["◀ Back"]), chose)
+            return
+        if h and len(h.classes) > 1 and "cls" not in pick:
+            def chose_class(i: int | None) -> None:
+                if i is None or i >= len(h.classes):
+                    if len(h.names) > 1:
+                        self._hero_versions(hero, first, {k: v for k, v in pick.items() if k != "who"})
+                    else:
+                        back()
+                    return
+                self._hero_versions(hero, first, {**pick, "cls": h.classes[i]})
+            body = "\n\n".join(f"{i}. {titled(c)}: {naming.note('class', c) or creation.CLASS_BLURBS[c]}"
+                                for i, c in enumerate(h.classes, 1))
+            self.push_screen(ChoicePrompt("⚔ Which class?", body, [titled(c) for c in h.classes] + ["◀ Back"]),
+                             chose_class)
+            return
+        self._name_hero(hero, first, pick=pick)
+
+    def _name_hero(self, hero: int, first: bool, name: str | None = None, pick: dict | None = None) -> None:
         shown, default, _about, make = self._heroes()[hero]
+        h, pick = self._setting_hero(hero), dict(pick or {})
+        if h:
+            default = h.names[pick.get("who", 0)][0]
 
         def named(chosen: str | None) -> None:
             if not chosen:
-                self._pick_hero(first, hero // creation.PER_PAGE)
+                if h and (len(h.names) > 1 or len(h.classes) > 1):
+                    self._hero_versions(hero, first)
+                else:
+                    self._pick_hero(first, hero // creation.PER_PAGE)
                 return
-            state = GameState(make(chosen), location=START_LOCATION)
+            state = GameState(make(chosen, **pick) if h else make(chosen), location=START_LOCATION)
             if state.save_path().exists():
                 self.notify(f"There's already a saved game for {chosen}. Use /load to continue it, or pick "
                             "another name.", severity="warning", timeout=8)
-                self._name_hero(hero, first, chosen)
+                self._name_hero(hero, first, chosen, pick)
                 return
 
             def with_pronouns(pronouns: str | None) -> None:
                 if not pronouns:
-                    self._name_hero(hero, first, chosen)  # back to the name
+                    self._name_hero(hero, first, chosen, pick)  # back to the name
                     return
                 state.character.pronouns = pronouns
                 self._begin(state)
 
+            if "who" in pick:  # (picked already, with the name that goes with them)
+                self._begin(state)
+                return
             self.choose_pronouns(chosen, with_pronouns)
 
         self.push_screen(NamePrompt(name or default, shown), named)

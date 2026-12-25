@@ -125,3 +125,68 @@ def test_partner_models_are_checked(tmp_path):
                                       "model\n- Dwarf = Security model\n")
     _, problems = worlds.read(folder)
     assert any("Robot" in p for p in problems) and any("Partner: yes" in p for p in problems), problems
+
+
+VERSIONS = ("\n### Ruth Calder (she/her) / Gideon Brandt (he/him) / Rowan Sato (they/them)\n"
+            "Cutpurse or Sellsword or Hunter, Marcher, Gravedigger\n"
+            "Hunter abilities: STR 12, DEX 15, CON 13, INT 10, WIS 14, CHA 8\n"
+            "A detective with not much to do.\n")
+
+
+def versioned(tmp_path, extra=VERSIONS):
+    folder = tmp_path / "Versioned Marches"
+    shutil.copytree(MARCHES, folder)
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text() + extra)
+    return worlds.read(folder)
+
+
+def test_a_ready_made_hero_with_a_name_for_each_pronoun_and_a_choice_of_class(tmp_path):
+    world, problems = versioned(tmp_path)
+    assert problems == [], problems
+    h = world.heroes[-1]
+    assert h.names == [["Ruth Calder", "she/her"], ["Gideon Brandt", "he/him"], ["Rowan Sato", "they/them"]]
+    assert h.classes == ["rogue", "fighter", "ranger"] and h.name == "Ruth Calder"
+    assert h.class_abilities["ranger"]["DEX"] == 15 and h.class_abilities["rogue"]["DEX"] == 15  # (the game's own)
+    gideon = worlds.make_hero(h, who=1, cls="fighter")
+    assert (gideon.name, gideon.pronouns, gideon.cls) == ("Gideon Brandt", "he/him", "fighter")
+    assert gideon.abilities["STR"] >= 15  # (a fighter's usual scores)
+    rowan = worlds.make_hero(h, "Ro", who=2, cls="ranger")
+    assert (rowan.name, rowan.pronouns, rowan.abilities["WIS"]) == ("Ro", "they/them", 14)
+    plain = worlds.make_hero(world.heroes[0])
+    assert plain.name == "Mara Vell" and plain.pronouns == "she/her"  # (the old way still works)
+
+
+def test_versions_are_checked(tmp_path):
+    _, problems = versioned(tmp_path / "a", VERSIONS.replace("or Hunter", "or Monk"))
+    assert any("monk is listed as Not in this world" in p for p in problems), problems
+    _, problems = versioned(tmp_path / "b", VERSIONS.replace("Hunter abilities", "Wizard abilities"))
+    assert any("isn't one of their classes" in p for p in problems), problems
+    _, problems = versioned(tmp_path / "c", VERSIONS.replace("DEX 15, CON 13", "DEX 18, CON 13"))
+    assert any("(for Ranger)" in p for p in problems), problems
+
+
+def test_the_app_asks_the_pronouns_then_the_class(monkeypatch, tmp_path):
+    from quill import state as st
+    from quill import stories
+    from quill.gm import GameMaster
+    from quill.tui import app as appmod
+    from tests.test_tui import check, keys, name_hero, run
+    monkeypatch.setattr(appmod, "make_game_master", lambda s, d: GameMaster(s, d, client=None))
+    monkeypatch.setattr(st, "SAVE_DIR", tmp_path / "saves")
+    monkeypatch.setattr(appmod, "SAVE_DIR", tmp_path / "saves")
+    monkeypatch.setattr(worlds, "EXAMPLES", worlds.Path(worlds.__file__).parent / "data" / "settings")
+    folder = worlds.make_folder() / "The Grey Marches"
+    shutil.copytree(MARCHES, folder)
+    (folder / "heroes.md").write_text((folder / "heroes.md").read_text() + VERSIONS)
+    stories.make_folder()
+    seen = []
+    app = appmod.DungeonApp()
+    look = check(lambda a: seen.append((a.screen.title_text, a.screen.options)))
+    run(app, [keys("2"), look, keys("2"),  # (the Grey Marches: no stories for it, so its heroes; the detective)
+              look, keys("2"), look, keys("2"), name_hero("Gideon Brandt")])
+    assert seen[0][1][1] == "3 classes: Ruth / Gideon / Rowan"
+    assert seen[1] == ("👤 Who are they?", ["Ruth Calder (she/her)", "Gideon Brandt (he/him)",
+                                            "Rowan Sato (they/them)", "◀ Back"])
+    assert seen[2][0] == "⚔ Which class?" and seen[2][1][:3] == ["Cutpurse", "Sellsword", "Hunter"]
+    ch = app.state.character
+    assert (ch.name, ch.pronouns, ch.cls) == ("Gideon Brandt", "he/him", "fighter")
