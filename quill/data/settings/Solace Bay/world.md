@@ -81,3 +81,4 @@ nobody asks questions. Mysteries more than gore.
 - Aura = Field
 - Divine Strike = Charged Hit
 - Smite = Overcharge
+- Scroll = File
