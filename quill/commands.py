@@ -794,7 +794,7 @@ def features_text(ch) -> str:
         version = _version_name(ch) if model else titled(ch.lineage or "")
         shown = (f"{name} ({version})" if ch.lineage and tr.split()[-1] in ("Lineage", "Ancestry", "Legacy")
                  else name)
-        said = said or note(tr, tr)
+        said = naming.description("feature", tr) or said or note(tr, tr)
         for old, new in MODEL_WORDS.items() if model else ():
             said = said.replace(old, new)
         traits += entry(shown, said)
@@ -812,7 +812,7 @@ def features_text(ch) -> str:
         source = ch.feat_source(f)
         source = naming.background(source, ch.is_partner) if source == ch.background else titled(source)
         feats += [f"  [b]{escape(titled(f))}[/b]  [dim]{source} feat[/dim]{left}",
-                  f"      [dim]{escape(O.FEATS.get(f, {}).get('desc', ''))}[/dim]"]
+                  f"      [dim]{escape(naming.description('feature', f) or O.FEATS.get(f, {}).get('desc', ''))}[/dim]"]
     groups["Feats"] = feats
     groups["Invocations"] = [line for i in ch.invocations for line in entry(titled(i), C.INVOCATIONS[i][1])]
     groups["Metamagic"] = [line for m in ch.metamagic for line in entry(
@@ -835,7 +835,7 @@ def c_feature(state, dice, arg):
     """Class and species powers: /features on its own explains them; /features second wind, /features spark
     goblin, /features breath use one."""
     ch = state.character
-    q = arg.lower().strip()
+    q = naming.real_feature(arg.lower().strip())  # (a setting's name for it: "copy form" for wild shape)
     if not q:
         return Outcome([Event("system", features_text(ch))])
     key = next((k for k in sorted(FEATURES, key=len, reverse=True) if q == k or q.startswith(k + " ")), None)
@@ -1144,7 +1144,7 @@ def c_spells(state, dice, arg):
                 extra = f"  [dim]({origin}" + (f": {ch.uses_left(f'{s} (free)')}/{free} free per long rest" if free
                                                else "") + ")[/dim]"
             lines.append(f"  [b #bb9af7]{titled(s)}[/]{extra}")
-            lines.append(f"    {S.SPELLS[s]['desc']}")
+            lines.append(f"    {S.desc(s)}")
     note = spellbook.learn_note(ch) if ch.cls in S.CLASS_SPELLS else ""
     if note:
         lines.append(f"\n[#e0af68]📖 {note}[/]")

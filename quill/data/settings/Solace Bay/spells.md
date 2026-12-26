@@ -161,3 +161,66 @@
 - Tiny Hut = Safe Bubble
 - Tongues = Universal Translator
 - Vampiric Touch = Power Leech
+
+## Descriptions
+What the player reads for a program, in place of the D&D wording. Only the words change: the rules stay the same.
+- Alarm: Set an alarm on a door, window or area (up to a 20-foot cube) for 8 hours: it beeps, or only you are alerted (it wakes you), when a creature you didn't name touches or enters it.
+- Animal Courier: A tiny courier (a drone, or a pigeon you've hacked: a Tiny beast) carries a message of up to 25 words to someone you describe at a place you've been, travelling up to 25 miles in 24 hours (50 if it flies). +48 hours for each slot level above 2.
+- Corpse Puppet: A wrecked body is puppeted by your code (a skeleton from bones, or a zombie from a corpse) to serve you for 24 hours, fighting at your side; two more for each slot level above 3. Running it again on them keeps them yours another day. /run corpse puppet skeleton, or zombie.
+- Spy Drone: A tiny, invisible drone you see through for up to an hour, with darkvision; it moves 30 feet a turn and fits through an inch-wide gap. Concentration.
+- Code Lock: Lock a door, window, chest or the like with code until it's deleted. You and those you name open it freely; others can't by ordinary means. Unlock opens it for 10 minutes.
+- Fake Signal: For 24 hours a creature or object you touch gives off a fake signal: scans read it as a different kind of creature, or an object seems to run code or not, or its code seems a different kind.
+- Forecast: Ask about a plan you'll carry out within 30 minutes; the GM gives a forecast: good, bad, both, or nothing. A second running before a long rest may give a random answer.
+- Armour Plating: Bonus action. For an hour you're covered in armour plating: your AC is 17 if it's lower (in Copy Form too).
+- Plant Malware: Touch a creature: it makes a WIS save or is infected (cursed) with the effect you pick: an ability (str, dex, con, int, wis or cha: Disadvantage on its checks and saves with it), dread (Disadvantage on its attacks against you), dodge (a WIS save at the start of each of its turns, or it spends the turn dodging) or wither (1d8 more necrotic whenever you hurt it with an attack or a program). /run plant malware wither at the ogre. Concentration, up to a minute; with a level 5+ slot, no concentration and it lasts 8 hours or more.
+- Phase Shift: For a minute, at the end of each of your turns roll a d6: on 4-6 you glitch out of phase until the start of your next turn, out of every enemy's reach.
+- Drain Touch: A draining touch. Melee program attack (the target must be within reach), 1d10 necrotic.
+- Virus Pack: A pack of animal-shaped viruses runs with you: an enemy that starts its turn in reach, or moves in, makes a DEX save or takes 3d10 slashing (once a turn). +1d10 for each slot level above 3. Concentration, up to 10 minutes.
+- Endless Light: A light on an object you touch shines like a torch forever, with no heat or power. It can be covered but not switched off.
+- Darkness: A total blackout fills a 15-foot sphere for 10 minutes. Not even darkvision sees in it.
+- Daylight: Daylight-bright floodlight fills a 60-foot sphere (dim light 60 feet more) for an hour, at a point or on an object. It ends a program's darkness of level 3 or lower.
+- Threat Scan: For 10 minutes you sense where any strange or corrupted code (an aberration, celestial, elemental, fey, fiend or undead) is within 30 feet. Blocked by a foot of stone or a sheet of lead. Concentration.
+- Detect Signals: For 10 minutes you sense every device, camera, network and DigiDaemon within 30 feet, and what kind each is.
+- Toxin Scan: For 10 minutes you sense poisons, venomous creatures and diseases within 30 feet, and what kind each is. Concentration.
+- Earworm: A burst of grating noise in one creature's head: WIS save, 3d6 psychic (half on a success). On a failure it uses its reaction to flee from you.
+- Cone Blast: Bonus action. For a minute you can fire a 15-foot cone of flame as an action (/features breath): each enemy in it makes a DEX save, 3d6 fire, half on a success (+1d6 per higher slot). Concentration.
+- Eco Tricks: Small tricks with the city's systems: check the weather feed, set a sprinkler going, light or snuff a small flame, or make a harmless effect like falling leaves on a screen.
+- Snare Strike: Bonus action, right after you hit with a weapon (melee or ranged): cables lash round the target. STR save (Advantage if it's Large or bigger) or it's Restrained and takes 1d6 piercing at the start of each of its turns; it repeats the save at the end of each turn. +1d6 for each slot level above 1. Concentration, up to a minute. Say it before you attack (/run snare strike).
+- Cable Snare: Grasping cables and wires in a 20-foot square. Each creature in it makes a STR save or is Restrained. It repeats the save at the end of each of its turns. Concentration.
+- Pet Program: A little helper program takes the form of a small animal (a cat, owl, raven, bat...) and serves you as a pet. It can't attack, but you can talk to it within 100 feet and see through its eyes. The GM plays it.
+- Summon Ride: A ride appears to serve you, loyal and clever (it plays as a horse, elk or dire wolf). The GM plays it; mounted combat isn't modelled, so in a fight it keeps you company.
+- Burn Packet: Fire a burning packet of code. Ranged program attack, 1d10 fire.
+- Firebomb: A firebomb bursts in a 20-foot sphere. Each creature in it makes a DEX save: 8d6 fire, half on a success. Too big to set off next to yourself: it hits enemies at range.
+- Heat Blade: Bonus action: a blazing blade of light appears in your free hand. Run it again while it lasts to make a melee program attack with it (an action, no slot): 3d6 + your programming modifier fire. +1d6 for each slot level above 2. Concentration, up to 10 minutes.
+- Trap Code: Hidden trap code (taking an hour to write) that wakes when its trigger comes: an explosive burst (5d8 of a damage type you pick, DEX half, in 20 feet; +1d8 for each slot level above 3) or a program you store in it. The GM tells it.
+- Nutrient Pills: Ten nutrient pills print out. Taking one (a bonus action) restores 1 HP, and a single pill is a day's food. They go off after 24 hours.
+- Hex Code: Bonus action. Tag a foe with hex code: your attack hits on it deal +1d6 necrotic, and it has Disadvantage on Strength checks. Concentration. If it drops, a bonus action moves the tag.
+- Item Scan: Scan a strange device or item to learn what it does, how to use it, whether it needs attunement and how many charges it has; or scan a creature to learn what programs are on it.
+- Encrypted Note: Write a message that only the people you choose can read, for 10 days; to anyone else it looks like scrambled code, or a different message.
+- Containment Ring: A 10-foot ring of glowing code for an hour (an hour more for each slot level above 3). Strange or corrupted code (celestials, elementals, fey, fiends and undead) has Disadvantage on attacks against you while you stand in it, and can't charm or frighten you; it can't come into it either (the GM tells that part). It takes a minute to run, so run it before the fight.
+- Seeker Code: Three seeker bolts that always hit, 1d4+1 force each. +1 bolt per higher slot.
+- Voice Recorder: Put a message of up to 25 words into an object; a speaker plays it when a trigger you set happens (someone comes near, a sound...).
+- Weapon Upgrade: Bonus action. The ordinary weapon in your hand becomes a +1 upgraded weapon for an hour (+1 to hit and damage): +2 with a level 3-5 slot, +3 with level 6 or higher.
+- Quick Fix: Repair a single break or tear in an object, like a snapped cable or a torn jacket.
+- Satellite Beam: A 5-foot beam from a satellite within 120 feet: a creature in it makes a CON save, 2d10 radiant (half on a success), and again at the end of each of its turns there. Run it again while it lasts to move it onto another creature (an action, no slot). +1d10 for each slot level above 2. Concentration, up to a minute.
+- Off the Grid: For 8 hours a creature, place or object you touch can't be found or targeted by tracking or scanning programs.
+- Stealth Mode: Cameras and eyes slide off you: +10 to your Stealth checks for an hour. Concentration.
+- Ghost Bike: A quiet, ghostly bike for an hour that rides 100 feet a turn (about 13 miles an hour). Taking 1 damage or more makes it vanish.
+- Group Repair: A 10-minute repair routine (not in a fight): you and your companions each regain 2d8 + your programming modifier HP. It helps each of you once until your next long rest.
+- Party Tricks: Minor tricks with nearby gadgets: a harmless sensory effect, switch a small light on or off, clean or soil an object, chill or warm food, or make a small mark or trinket appear.
+- Firewall: Strange or corrupted code (aberrations, celestials, elementals, fey, fiends and undead) has Disadvantage on attacks against you, and can't charm, frighten or possess you. Concentration, 10 minutes.
+- Clean Malware: All malware (curses) on one creature or object you touch ends. A cursed item keeps its curse, but its owner can let go of it.
+- Pocket Server: A ladder of code rises to a hidden space for up to eight Medium creatures, for an hour. Nobody can see in, and the ladder can be pulled up.
+- Spotlight Burn: A burning spotlight hits a foe. It makes a DEX save or takes 1d8 radiant.
+- Thermal Vision: For an hour you see invisible creatures and objects, and anything hiding out of phase.
+- Last Memories: A dead body's handheld and med-band within 10 feet answer up to five questions over 10 minutes, from what the person knew in life. The answers are brief and can be cryptic. Not on the same body twice in 10 days.
+- Guardian Drones: Guardian drones circle you for 10 minutes. An enemy that starts its turn within reach, or moves in, makes a WIS save: 3d8 radiant, half on a success. Concentration.
+- Drone Weapon: Bonus action. An armed drone makes a melee program attack at any enemy: 1d8 + your programming modifier force. On later turns, a bonus action makes it attack again (no slot). Concentration, 1 minute.
+- Laser Dot: A laser dot. Ranged program attack, 1d8 radiant, and until the end of your next turn the target glows and can't be Invisible.
+- Special Effects: Effects through nearby speakers and lights: your voice booms, lights flicker, the floor shakes harmlessly, or doors and windows fly open.
+- Helper Bot: A helper bot too small to notice (invisible) for an hour, that fetches, cleans, carries and serves. It can't attack, and 1 damage ends it.
+- Savage Roast: Savage insults at one creature within 60 feet: WIS save or 1d6 psychic, and Disadvantage on its next attack before the end of its next turn.
+- Sticky Foam: Sticky foam fills a 20-foot cube within 60 feet: a creature that starts its turn in it makes a DEX save or is Restrained, until it breaks free (a STR save at the end of each of its turns). Concentration, up to an hour.
+- Wind Wall: A wall of strong wind rises: each creature where it rises (name up to three) makes a STR save, 4d8 bludgeoning (half on a success). While you concentrate, bullets, arrows and other weapons shot or thrown across it miss, both ways (a thrown boulder doesn't). Concentration, up to a minute.
+- Charged Pipe: Bonus action. For a minute, the baton or steel pipe in your hand hits with your programming ability instead of Strength, its damage die is a d8 (d10 at level 5, d12 at 11, 2d6 at 17), and it can deal force damage.
+- Preserve: For 10 days a body you touch doesn't rot and can't be puppeted (become undead); those days don't count against the time limit for bringing it back.

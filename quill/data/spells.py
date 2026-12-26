@@ -1893,3 +1893,9 @@ def find(name: str) -> str | None:
         return q
     hits = [s for s in SPELLS if s.startswith(q) or s.replace("'", "") == q.replace("'", "")]
     return hits[0] if len(hits) == 1 else None
+
+
+def desc(key: str) -> str:
+    """What a spell does, for the player: a setting's own words for it ("## Descriptions" in spells.md), or the
+    game's."""
+    return naming.description("spell", key) or SPELLS[key]["desc"]

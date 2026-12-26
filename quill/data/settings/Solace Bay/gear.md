@@ -68,3 +68,30 @@ New heroes and DigiDaemons start with these in place of D&D's starting gear.
 
 ## Not in this world
 - Bag of Holding, Carpet of Flying, Broom of Flying
+
+## Descriptions
+What the player reads for each, in place of the D&D wording. Only the words change: the rules stay the same.
+- Repair file: Run it for 2d4+2 HP (a bonus action, /use it): it patches a DigiDaemon's code, or a human's wounds through their med-band
+- Antivirus flask: Throw it at a corrupted program (a fiend or undead): 2d8 radiant (/throw it)
+- Code key: A key fob a Hacker, Glitch or Jailbroken runs programs through
+- Medic's key: A medical access key a Medic or Sentinel runs programs through
+- Wild seed: A scrap of code from an old, forgotten network that a Wildcode runs programs through
+- Guitar: A musical instrument: a Hype can run programs through it
+- Bullets: Ammunition for any gun
+- Sketching kit: Pencils, fine pens and a pad: for drawing, and for copying documents
+- Chemistry kit: Tools for mixing medicines, chemicals and remedies
+- First aid kit: Bandages, gauze and gel: steady a dying person without a Medicine check
+- Flashlight: Light for 6 hours on a charge; cover it to hide the beam
+- Work light: Light for 6 hours on a charge
+- Lighter fluid: Throw it at a foe: the next fire that hits it burns 5 hotter (/throw it)
+- Lighter: Lights a fire, a flare or a fuse
+- Long coat: A long coat with deep pockets
+- Rope: 50 feet of nylon rope: climb, tie someone up, haul
+- Street clothes: Everyday clothes for the city
+- Belt bag: A small bag for odds and ends
+- Ink refill: A refill for a pen
+- Program library: A Hacker's programs: lose it and it can't prepare new ones
+- Road flare: Bright red light for an hour; can also hit for 1 fire damage
+- Mirror: A small steel mirror: look around corners, or flash a signal
+- Ration bars: A day's food each; eat one a day
+- Deck of cards: Cards or dice: for gambling and passing the time

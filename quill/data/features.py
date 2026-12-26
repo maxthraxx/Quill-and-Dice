@@ -358,7 +358,12 @@ def split(raw: str) -> tuple[str, str]:
 
 
 def note(cls: str, name: str) -> str:
-    """What a feature or trait does, or "" if there's no note for it."""
+    """What a feature or trait does, or "" if there's no note for it. A setting can say it its own way
+    ("## Descriptions" in heroes.md)."""
+    from .. import naming
+    own = naming.description("feature", name) or naming.description("feature", name.split(": ")[-1])
+    if own:
+        return own
     if name.startswith("Mystic Arcanum"):
         name = "Mystic Arcanum"
     return NOTES.get(f"{cls}:{name}") or NOTES.get(name, "")

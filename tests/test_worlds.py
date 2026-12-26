@@ -295,7 +295,7 @@ def test_a_worlds_words_show_in_the_games_text_and_work_as_commands():
     assert said == "Run any ritual program in your program library. PROGRAMS: 2 small programs, half your Hacker level."
     assert naming.in_text("Expertise in Arcana or Religion.") == "Expertise in Tech or Belief."
     said = naming.in_text("  [b]/spells[/]      Yours (/cast fire bolt)")
-    assert said == "  [b]/programs[/]    Yours (/run fire bolt)"
+    assert said == "  [b]/programs[/]    Yours (/run burn packet)"  # (the program's name here too)
     assert naming.real("program scroll (firebomb)", "gear") == "spell scroll (fireball)"
     assert naming.real("program library", "gear") == "spellbook"
     assert naming.real("eldritch blast", "spell") == "eldritch blast"  # (only an item's name is read back)
@@ -332,3 +332,39 @@ def test_a_partners_feat_says_its_own_background():
     assert "Systems training feat" in text and "Engineer feat" not in text
     assert "Built into your model" in text and "gnome" not in text.lower()
     assert not any(w_ in text.lower() for w_ in ("wizard", "cantrip", "spell", "arcana"))
+
+
+def test_a_setting_describes_things_its_own_way_and_renames_features():
+    from quill import commands
+    from quill.data import equipment as E
+    from quill.data import features as F
+    from quill.data import spells as S
+    w, problems = worlds.read(SOLACE)
+    assert not problems and w.as_saved()["descriptions"] == w.descriptions
+    assert E.describe("potion of healing").startswith("Drink")  # (plain Fantasy: the game's own words)
+    s = GameState(premade(), location="Test")
+    worlds.begin(s, w)
+    assert E.describe("potion of healing").startswith("Run it for 2d4+2 HP")
+    assert S.desc("conjure animals").startswith("A pack of animal-shaped viruses")
+    assert S.desc("fire bolt") != S.SPELLS["fire bolt"]["desc"]
+    assert S.desc("aid") == S.SPELLS["aid"]["desc"]  # (not described: the game's)
+    assert F.note("rogue", "Thieves' Cant").startswith("You know street slang")
+    said = naming.in_text("Wild Shape (/features wild shape and a beast)")
+    assert said == "Copy Form (/features copy form and a beast)"
+    assert naming.real_feature("copy form wolf") == "wild shape wolf"
+    assert naming.in_text("An Arcane Lock") == "A Code Lock"
+    s = GameState(worlds.make_hero(w.heroes[0]), location="Test")
+    worlds.begin(s, w)
+    s.partner = worlds.make_hero(w.partners[0])
+    s.act_as("partner")
+    assert "Unknown feature" not in commands.handle(s, Dice(), "/features copy form").events[0].text
+    s.save()
+    assert GameState.load(s.save_path()).world["descriptions"] == w.descriptions
+
+
+def test_a_description_must_name_something_the_game_has(tmp_path):
+    folder = tmp_path / "Odd"
+    shutil.copytree(MARCHES, folder)
+    (folder / "gear.md").write_text("# Gear\n\n## Descriptions\n- Flying Toaster: it flies.\n- Dagger:\n")
+    w, problems = worlds.read(folder)
+    assert len(problems) == 2 and "Flying Toaster" in problems[0] and not w.descriptions

@@ -160,7 +160,13 @@ BRIEF = {
 def label(key: str) -> str:
     sp = S.SPELLS[key]
     lvl = "cantrip" if sp["level"] == 0 else f"L{sp['level']}"
-    return f"{titled(key)} ({lvl}): {BRIEF.get(key, sp['desc'][:40])}"
+    own = naming.description("spell", key)
+    if own:  # (a setting's own words: its first sentence, cut short at a word)
+        first = own.split(". ")[0].rstrip(".")
+        brief = first if len(first) <= 48 else first[:46].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    else:
+        brief = BRIEF.get(key, S.desc(key)[:40])
+    return f"{titled(key)} ({lvl}): {brief}"
 
 
 def pick(title: str, body: str, keys: list[str], later: str = "Decide later") -> str | None:
@@ -198,7 +204,7 @@ def learn(state: GameState) -> list[Event]:
             if not key:
                 return events + [info("[dim]You can choose the rest later with /learn.[/dim]")]
             ch.spells.append(key)
-            events.append(info(f"📖 You learn [b #bb9af7]{titled(key)}[/]. [dim]{S.SPELLS[key]['desc']}[/dim]",
+            events.append(info(f"📖 You learn [b #bb9af7]{titled(key)}[/]. [dim]{S.desc(key)}[/dim]",
                                f"PC learns {key}"))
     return events
 
@@ -236,7 +242,7 @@ def copy_spell(state: GameState, spell: str, source: str, free: bool = False) ->
     ch.copied_spells.append(key)
     paid = f", {cost} GP of ink" if cost else ""
     return [info(f"📖 You spend {2 * sp['level']} hours{paid} copying [b #bb9af7]{titled(key)}[/] from {source} "
-                 f"into your spellbook. [dim]{sp['desc']}[/dim]",
+                 f"into your spellbook. [dim]{S.desc(key)}[/dim]",
                  f"PC copies {key} into their spellbook ({2 * sp['level']} h{paid})")]
 
 

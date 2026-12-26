@@ -1809,7 +1809,7 @@ def _asi_or_feat(ch, main: str) -> tuple[str | None, dict[str, int]]:
             return None, _choose_asi(ch, main)
         body = "Each feat is a lasting talent, and you can take each one once (Skilled, again and again).\n"
         body += "\n".join(
-            f"• {titled(f)}: {O.FEATS[f]['desc']}" for f in feats)
+            f"• {titled(f)}: {naming.description('feature', f) or O.FEATS[f]['desc']}" for f in feats)
         kit = " (or the hacking kit)" if (naming.current() or {}).get("hacking") else ""
         i = choose("⬆ Pick a feat", body, [f"{titled(f)}: {O.FEAT_BRIEF.get(f, '')}{kit if f == 'skilled' else ''}"
                                           for f in feats] + ["◀ Back"],

@@ -7109,7 +7109,7 @@ def _buff_mate(state: GameState, key: str, sp: dict, choice: str | None) -> list
     if key == "greater invisibility" and "invisible" not in mate.conditions:
         mate.conditions.append("invisible")
         mate.hide_invisible = False
-    line = Event("info", f"   ✨ {escape_markup(mate.name)}: {sp['desc']}" + (f" ({choice})" if choice else ""),
+    line = Event("info", f"   ✨ {escape_markup(mate.name)}: {S.desc(key)}" + (f" ({choice})" if choice else ""),
                  f"{mate.name} is under {titled(key)} (cast by {state.character.name})")
     return voice.about([line], mate.name, mate.pronouns)
 
@@ -9042,7 +9042,7 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
                                    f"Warding Bond: {bond} has +1 AC and resists all damage; the PC takes the same "
                                    "damage they do (1 hour, ends if the PC drops to 0 HP)"))
             else:
-                events.append(info(f"   {sp['desc']}{note}", f"PC is under {titled(key)}"
+                events.append(info(f"   {S.desc(key)}{note}", f"PC is under {titled(key)}"
                                    + (f" ({choice})" if choice else "")))
             if key == "protection from poison" and "poisoned" in ch.conditions:
                 events += actions.cure_poison(state)
@@ -9066,7 +9066,7 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
                                          tag="true strike", true_strike=True)
     elif kind == "teleport":
         if not enc:
-            events.append(info(f"   💨 {sp['desc']}", f"PC teleports up to {sp.get('feet', 30)} feet"))
+            events.append(info(f"   💨 {S.desc(key)}", f"PC teleports up to {sp.get('feet', 30)} feet"))
         elif leap:
             leap.range, leap.cover = "close", ""  # (round any cover)
             enc.last_target = leap.id
@@ -9147,14 +9147,14 @@ def cast_spell(state: GameState, dice: Dice, spell: str, targets: list[str] | No
         elif key == "contact other plane":
             events += _contact_other_plane(state, dice)
         elif key == "detect magic" and enc and not enc.cameras and hacking.on(state):  # (Detect Signals: hidden
-            events.append(info(f"   {sp['desc']}", "Detect Magic: senses the hidden cameras"))  # cameras turn up)
+            events.append(info(f"   {S.desc(key)}", "Detect Magic: senses the hidden cameras"))  # cameras turn up)
             events += backup.cameras_back(state, "Hidden cameras found!")
         elif key == "sanctuary":
             events.append(info("   🛡 You're warded: anyone who tries to attack you must pass a WIS save "
                                f"(DC {ch.spell_dc}) or pick another target. It ends if you attack, cast a spell "
                                "or deal damage.", "PC is warded by Sanctuary: attackers make a WIS save"))
         else:
-            events.append(info(f"   {sp['desc']}", f"{key}: {sp['desc']} The GM decides what it reveals or does."))
+            events.append(info(f"   {S.desc(key)}", f"{key}: {sp['desc']} The GM decides what it reveals or does."))
     events += _check_end(state)
     return events
 

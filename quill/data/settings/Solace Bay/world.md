@@ -76,3 +76,8 @@ nobody asks questions. Mysteries more than gore.
 - Evocation = Blast
 - Magic Initiate = Code Initiate
 - Floating spectral hand = Gadget you take over
+- Sorcery point = Glitch point
+- Invocation = Exploit
+- Aura = Field
+- Divine Strike = Charged Hit
+- Smite = Overcharge

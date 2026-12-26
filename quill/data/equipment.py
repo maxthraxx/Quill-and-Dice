@@ -279,7 +279,11 @@ _PROPS = {"light": "light (one in each hand)", "finesse": "uses STR or DEX", "th
 
 
 def describe(name: str) -> str:
-    """A short note on what an item is or does, for /inventory. "" when there's nothing to say about it."""
+    """A short note on what an item is or does, for /inventory. "" when there's nothing to say about it. A
+    setting can say it its own way ("## Descriptions" in gear.md)."""
+    own = naming.description("gear", name)
+    if own:
+        return own
     from . import items as I
     if I.find(name) and not I.armor_of(name):
         return I.describe(name)

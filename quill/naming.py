@@ -23,8 +23,10 @@ _WORDS: dict[str, tuple[str, bool]] = {}  # a word in the game's text (lower cas
 _WORDS_IN: list[re.Pattern | None] = [None]
 _UNWORD: dict[str, str] = {}  # the world's word (lower case) -> the game's ("program" -> "spell")
 _UNWORDS: list[re.Pattern | None] = [None]
-NAMED_WORDS = ("class", "subclass", "skill")  # one-word names that are always names in the game's text ("wizard")
-KINDS = ("class", "species", "background", "gear", "spell", "monster", "subclass", "skill")
+# One-word names that are always names in the game's text ("wizard"; a feature's name, of any length)
+NAMED_WORDS = ("class", "subclass", "skill", "feature")
+KINDS = ("class", "species", "background", "gear", "spell", "monster", "subclass", "skill", "feature")
+_DESCRIBED: dict[tuple[str, str], str] = {}  # (kind, D&D name) -> what the player reads for it in this world
 
 
 def clean(text: str) -> str:
@@ -44,6 +46,10 @@ def use(world: dict | None) -> None:
     _MODELS.clear()
     _WORDS.clear()
     _UNWORD.clear()
+    _DESCRIBED.clear()
+    for kind, said in ((world or {}).get("descriptions") or {}).items():
+        for name, text in said.items():
+            _DESCRIBED[(kind, clean(name))] = text
     for r in (world or {}).get("renames", []):
         _SHOWN[r["old"]] = r["new"]
         if r.get("note"):
@@ -62,8 +68,12 @@ def use(world: dict | None) -> None:
         _ONLY[who] = {kind: set(names) for kind, names in kinds.items() if names}
     long = sorted((o for o in _SHOWN if " " in o and "(" not in o), key=len, reverse=True)
     _IN_TEXT[0] = re.compile(r"\b(" + "|".join(re.escape(_title(o)) for o in long) + r")\b") if long else None
+    _FEATURES.clear()
     for r in (world or {}).get("renames", []):
-        if r["kind"] in NAMED_WORDS and " " not in r["old"]:
+        if r["kind"] == "feature":
+            _FEATURES.add(r["old"])
+            _WORDS[r["old"]] = (r["new"], True)  # (any feature name, as its words are usual ones: "wild shape")
+        elif r["kind"] in NAMED_WORDS and " " not in r["old"]:
             _WORDS[r["old"]] = (r["new"], True)
     for old, new in ((world or {}).get("words") or {}).items():
         _WORDS[clean(old)] = (new, False)
@@ -72,6 +82,10 @@ def use(world: dict | None) -> None:
     _UNWORDS[0] = re.compile(r"(?<![\w-])(" + "|".join(re.escape(w) for w in back) + r")(s?)(?![\w-])"
                              ) if back else None
     said = sorted(_WORDS, key=len, reverse=True)
+    firsts = {n.split()[0] for n in list(_SHOWN.values()) + [n for n, _ in _WORDS.values()] if n.split()}
+    firsts = {w for w in firsts if re.fullmatch(r"[A-Za-z][\w'-]*", w)}
+    _ARTICLE[0] = re.compile(r"\b(an?|An?) (" + "|".join(sorted(map(re.escape, firsts), key=len, reverse=True))
+                             + r")\b") if firsts else None
     _WORDS_IN[0] = re.compile(r"(?<![/\w-])(" + "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in said)
                               + r")(s?)(?![\w-])", re.IGNORECASE) if said else None
 
@@ -173,6 +187,12 @@ def model_species(name: str) -> str:
     return next((sp for sp, (n, _) in _MODELS.items() if clean(n) == clean(name)), "")
 
 
+def description(kind: str, name: str) -> str:
+    """What the player reads for this item, spell or feature in this world (its "## Descriptions" line, in place
+    of the D&D wording; the rules stay the same), or "" for the game's own."""
+    return _DESCRIBED.get((kind, clean(name)), "")
+
+
 def note(kind: str, name: str) -> str:
     """The setting's note on something it renamed ("tracks what comes out of the fog"), or ""."""
     return _NOTES.get((kind, clean(name)), "")
@@ -218,7 +238,23 @@ def in_text(text: str) -> str:
     pattern = _IN_TEXT[0]
     if pattern:
         text = pattern.sub(lambda m: _SHOWN[clean(m.group(1))], text)
-    return partners_named(money(words(text)))
+    return articles(partners_named(money(words(features_named(text)))))
+
+
+_ARTICLE: list[re.Pattern | None] = [None]  # "a" or "an" before one of this world's names or words
+
+
+def articles(text: str) -> str:
+    """"an Code Lock" -> "a Code Lock": a or an, as this world's name needs (only before its own names)."""
+    pattern = _ARTICLE[0]
+    if not pattern:
+        return text
+
+    def fix(m: re.Match) -> str:
+        said, word = m.group(1), m.group(2)
+        right = "an" if word[0].lower() in "aeiou" else "a"
+        return (right.capitalize() if said[0].isupper() else right) + " "
+    return pattern.sub(lambda m: fix(m) + m.group(2), text)
 
 
 def _plural(word: str) -> str:
@@ -257,6 +293,30 @@ def words(text: str) -> str:
     return _COMMANDS.sub(command, pattern.sub(swap, text))
 
 
+def features_named(text: str) -> str:
+    """"(/features wild shape)" and "(/cast mage armor)" in the world's names for them ("(/features copy form)",
+    "(/cast force field)"), which work too."""
+    renamed = {o: n for o, (n, name) in _WORDS.items() if name and o in _FEATURES}
+    if renamed:
+        text = re.sub(r"/features (" + "|".join(re.escape(o) for o in sorted(renamed, key=len, reverse=True)) +
+                      r")\b", lambda m: "/features " + renamed[m.group(1)].lower(), text)
+    spells = {o: n for n, o in _REAL.get("spell", {}).items()}
+    if spells:
+        text = re.sub(r"/cast (" + "|".join(re.escape(o) for o in sorted(spells, key=len, reverse=True)) +
+                      r")\b", lambda m: "/cast " + spells[m.group(1)], text)
+    return text
+
+
+def real_feature(text: str) -> str:
+    """What the player typed after /features, with a feature in its D&D name ("copy form goblin" -> "wild shape
+    goblin")."""
+    back = {clean(n): o for o, (n, name) in _WORDS.items() if name and o in _FEATURES}
+    low = clean(text)
+    hit = next((n for n in sorted(back, key=len, reverse=True) if low == n or low.startswith(n + " ")), None)
+    return back[hit] + low[len(hit):] if hit else text
+
+
+_FEATURES: set[str] = set()  # the D&D names of features this world renames (lower case)
 _COMMANDS = re.compile(r"(?<![\w/])/(spells|cast)(?![\w-])(\[/[^\]]*\])?( *)")  # (commands.WORDED; a markup
 # end, as in /help's "[b]/spells[/]  ")
 

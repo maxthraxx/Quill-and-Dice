@@ -49,9 +49,12 @@ MONEY_WORDS = {"gold pieces": "gp", "gold piece": "gp", "gold": "gp", "gp": "gp"
                "copper": "cp", "cp": "cp"}
 _HERO_SECTIONS = {"classes": "class", "class": "class", "species": "species", "backgrounds": "background",
                   "background": "background", "subclasses": "subclass", "subclass": "subclass", "skills": "skill",
-                  "skill": "skill"}
+                  "skill": "skill", "features": "feature", "feature": "feature"}
 KIND_WORDS = {"class": "class", "species": "species", "background": "background", "gear": "item",
-              "spell": "spell", "monster": "monster", "subclass": "subclass", "skill": "skill"}
+              "spell": "spell", "monster": "monster", "subclass": "subclass", "skill": "skill", "feature": "feature"}
+DESCRIBED = {"heroes.md": "feature", "gear.md": "gear", "spells.md": "spell"}  # (each file's "## Descriptions")
+DESCRIPTION_MAX = 600
+DESCRIPTIONS_MAX = 400
 QUESTION_MAX = 120  # (a setting's background question)
 SECTION_KIND = {"heroes.md": None, "gear.md": "gear", "spells.md": "spell", "monsters.md": "monster"}
 
@@ -103,6 +106,8 @@ class World:
     swaps: dict = field(default_factory=dict)  # gear.md "## Swaps": starting gear -> [what they get instead
     # ("" for nothing), how many (0: as many as the old)]
     swap_lines: list = field(default_factory=list)  # (read once every file is in: gear.md may rename things)
+    descriptions: dict = field(default_factory=dict)  # kind -> D&D name -> what the player reads for it here
+    description_lines: list = field(default_factory=list)  # (kind, line, where), read once every file is in
     partners: list[Hero] = field(default_factory=list)  # ready-made ones
     hacking: bool = False  # hacking is a rule here ("Hacking: yes"): the hacking kit, systems, upgrades
     hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
@@ -125,6 +130,7 @@ class World:
                 "partner_question": self.partner_question,
                 "partner_backgrounds": {k: list(v) for k, v in self.partner_backgrounds.items()},
                 "swaps": {k: list(v) for k, v in self.swaps.items()},
+                "descriptions": {k: dict(v) for k, v in self.descriptions.items()},
                 "hackers": list(self.hackers), "guns": self.guns,
                 "only": {who: {k: list(v) for k, v in kinds.items()} for who, kinds in self.only.items()},
                 "models": {k: list(v) for k, v in self.models.items()}}
@@ -179,7 +185,20 @@ def _choices(kind: str) -> list[str]:
         return [s.lower() for s in C.SUBCLASSES.values()]
     if kind == "skill":
         return list(rules.SKILLS)
+    if kind == "feature":
+        return sorted(_features())
     return list(E.WEAPONS) + [f"{a} armor" for a in E.ARMOR] + ["shield"] + list(I.ITEMS) + list(E.GEAR_NOTES)
+
+
+def _features() -> set[str]:
+    """Every class feature, species trait and feat the game has (lower case): "channel divinity", "rage"."""
+    from .data import features as F
+    names = [f for c in C.CLASSES.values() for said in c["features"].values() for f in said]
+    names += [t for sp in O.SPECIES.values() for t in sp.get("traits", [])] + list(F.NOTES) + list(O.FEATS)
+    names += list(C.INVOCATIONS) + list(C.METAMAGIC)
+    whole = {naming.clean(n.split(":", 1)[-1] if n.split(":")[0] in C.CLASSES else n) for n in names}
+    parts = {naming.clean(p) for n in names for p in re.split(r":|, ", n) if p.strip()}  # ("Channel Divinity")
+    return (whole | parts) - set(C.CLASSES)
 
 
 def _species(name: str) -> tuple[str, str | None] | None:
@@ -241,6 +260,8 @@ def known(kind: str, name: str) -> tuple[str, list[str]] | None:
     if kind == "skill":
         n = n.replace("_", " ")
         return (n, []) if n in rules.SKILLS else None
+    if kind == "feature":
+        return (n, []) if n in _features() else None
     if kind == "subclass":  # ("Life Domain", or its short name "life": kept as the name the game shows)
         shown = C.SUBCLASSES.get(n) or next((s for s in C.SUBCLASSES.values() if s.lower() == n), None)
         return (shown.lower(), []) if shown else None
@@ -575,6 +596,36 @@ def _swaps(world: World, problems: list[str]) -> None:
         world.swaps[was[0][0]] = [now[0][0], now[0][1] if counted else 0]
 
 
+def _descriptions(world: World, problems: list[str]) -> None:
+    """Each "## Descriptions" line ("- Repair file: Run it for 2d4+2 HP..."): what the player reads for it, by its
+    D&D name or this world's."""
+    renamed = {(r.kind, naming.clean(r.new)): r.old for r in world.renames}
+    count = 0
+    for kind, line, where in world.description_lines:
+        item = _item(line)
+        if item is None or ":" not in item:
+            continue
+        found, name, text = None, "", ""
+        cuts = [i for i, ch in enumerate(item) if ch == ":"]
+        for cut in cuts:  # (the longest name the game knows: "Channel Divinity: Divine Sense: Core Routine...")
+            said = _plain(item[:cut]).strip(" .")
+            old = renamed.get((kind, naming.clean(said)))
+            hit = (old, []) if old else known(kind, said)
+            if hit or not name:
+                found, name, text = hit or found, said, " ".join(_plain(item[cut + 1:]).split())
+        if not found:
+            problems.append(_unknown(kind, name, where))
+        elif not text or len(text) > DESCRIPTION_MAX:
+            problems.append(f"{where}: \"{name}\" needs a description of at most {DESCRIPTION_MAX} letters, after "
+                            "a colon.")
+        elif count >= DESCRIPTIONS_MAX:
+            problems.append(f"{where}: at most {DESCRIPTIONS_MAX} descriptions.")
+            return
+        else:
+            world.descriptions.setdefault(kind, {})[found[0]] = text
+            count += 1
+
+
 def titled_kind(kind: str) -> str:
     return KIND_WORDS[kind].capitalize()
 
@@ -584,7 +635,9 @@ def _heroes(text: str, world: World, problems: list[str]) -> None:
     for heading, body in sections:
         low = heading.lower()
         kind = _HERO_SECTIONS.get(low)
-        if kind:
+        if low == "descriptions":
+            world.description_lines += [("feature", line, f"heroes.md, {heading}") for line in body]
+        elif kind:
             _renames(kind, body, f"heroes.md, {heading}", world, problems)
         elif low in ("partner models", "models"):
             _models(body, f"heroes.md, {heading}", world, problems)
@@ -616,6 +669,8 @@ def _other(name: str, text: str, kind: str, world: World, problems: list[str]) -
             _gone_section(kind, body, f"{name}, {heading}", world, problems)
         elif kind == "gear" and heading.lower() == "swaps":
             world.swap_lines += body
+        elif heading.lower() == "descriptions" and name in DESCRIBED:
+            world.description_lines += [(kind, line, f"{name}, {heading}") for line in body]
         else:
             _renames(kind, body, f"{name}, {heading}", world, problems)
 
@@ -801,6 +856,7 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
     for h in world.partners:
         _fits(h, "partner", world, problems)
     _swaps(world, problems)
+    _descriptions(world, problems)
     world.gear = _gear_line(gear, "world.md, Starting gear", world, problems) if gear else []
     for h in world.heroes + world.partners:
         h.gear = _gear_line(h.gear[0], f"heroes.md, {h.name}'s Gear", world, problems) if h.gear else []

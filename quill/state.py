@@ -244,6 +244,9 @@ def _world(saved) -> dict:
                     if k in KINDS and isinstance(v, list)}
     money = saved.get("money") if isinstance(saved.get("money"), dict) else {}
     w["money"] = {k: v for k, v in money.items() if k in ("gp", "sp", "cp") and isinstance(v, str) and v.strip()}
+    told = saved.get("descriptions") if isinstance(saved.get("descriptions"), dict) else {}
+    w["descriptions"] = {k: {n: d[:600] for n, d in list(v.items())[:400] if isinstance(n, str) and isinstance(d, str)}
+                         for k, v in told.items() if k in ("gear", "spell", "feature") and isinstance(v, dict)}
     said = saved.get("words") if isinstance(saved.get("words"), dict) else {}
     w["words"] = {k: v for k, v in list(said.items())[:40] if isinstance(k, str) and isinstance(v, str)
                   and re.fullmatch(r"[a-z][a-z' -]{0,29}", k) and re.fullmatch(r"[A-Za-z][A-Za-z' -]{0,29}", v)}
