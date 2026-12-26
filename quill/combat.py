@@ -43,6 +43,11 @@ PROTECTED_FROM = ("aberration", "celestial", "elemental", "fey", "fiend", "undea
 
 # ── Starting & ending ───────────────────────────────────────────────────────
 
+def _an(atk: dict) -> str:
+    """An attack's name as this world shows it (a Mace is a Heavy baton in Solace Bay)."""
+    return naming.shown(atk["name"])
+
+
 def _cr_value(cr: str) -> float:
     num, _, den = str(cr).partition("/")
     return int(num) / int(den or 1)
@@ -3474,7 +3479,7 @@ def _monster_attack_ally(state: GameState, dice: Dice, m: Combatant, atk: dict, 
     shield = ch.cursed_by("missile_curse")
     if shield and (atk.get("ranged") or (atk.get("thrown") and not near)) and not atk.get("spell") and ch.hp > 0 \
             and not ch.death.dead:  # (a Shield of Missile Attraction's curse: the shot swerves to the hero)
-        return [Event("combat", f"[#f7768e]🧲 {m.name}'s {atk['name']} swerves from {a.name} toward you: your "
+        return [Event("combat", f"[#f7768e]🧲 {m.name}'s {_an(atk)} swerves from {a.name} toward you: your "
                                 f"cursed {shield} pulls it in![/]", f"{m.name}'s ranged attack at {a.name} targets "
                                                                     "PC instead (Shield of Missile Attraction)")] \
             + _monster_attack(state, dice, m, atk, adv)
@@ -3502,7 +3507,7 @@ def _monster_attack_ally(state: GameState, dice: Dice, m: Combatant, atk: dict, 
     if hit and atk.get("then_adv"):
         m.flags["poised"] = ["poised", 0]
     crit = hit and r.natural == 20
-    events = [Event("roll", f"🗡 [#f7768e]{m.name}[/] → [#9ece6a]{a.name}[/] · {atk['name']} · {r.detail()} "
+    events = [Event("roll", f"🗡 [#f7768e]{m.name}[/] → [#9ece6a]{a.name}[/] · {_an(atk)} · {r.detail()} "
                             f"vs AC {ac} · "
                             f"{CRIT if crit else HIT if hit else MISS}",
                     f"{m.name} attacks {a.name}: {'crit' if crit else 'hit' if hit else 'miss'}")]
@@ -3758,12 +3763,12 @@ def played_attack(state: GameState, dice: Dice, target: str | None = None, attac
     if q and not atk:
         return [error(f"{a.name} has no attack called '{attack}'. Theirs: {', '.join(x['name'] for x in a.attacks)}.")]
     if atk and not atk.get("ready", True):
-        return [error(f"{a.name}'s {atk['name']} isn't ready again yet.")]
+        return [error(f"{a.name}'s {_an(atk)} isn't ready again yet.")]
     if not atk:
         atk = a.melee_attack if t.range == "close" and a.melee_attack else a.ranged_attack or a.melee_attack
     ranged = bool(atk.get("ranged"))
     if t.range == "far" and not ranged and not atk.get("thrown") and atk.get("reach", 0) < FAR_GAP:
-        return [error(f"{t.name} is out of reach for {a.name}'s {atk['name']}: from your side only ranged attacks "
+        return [error(f"{t.name} is out of reach for {a.name}'s {_an(atk)}: from your side only ranged attacks "
                       "reach far enemies.")]
     adv = -1 if ranged and any(not rules.cannot_act(e.conditions) for e in close) else 0  # (shooting in reach)
     if atk.get("recharge"):
@@ -3951,7 +3956,7 @@ def _ally_attack(state: GameState, dice: Dice, a: Combatant, t: Combatant, atk: 
     crit = hit and (r.natural == 20 or rules.auto_crit(t.conditions, near))
     shown = f"{r.detail()} + {boost.detail()} [dim](Bardic Inspiration)[/dim] = {r.total + boost.total}" if boost \
         else r.detail()
-    events = [Event("roll", f"🛡 [#9ece6a]{a.name}[/] → {t.name} · {atk['name']} · {shown} vs AC {ac}{covered} · "
+    events = [Event("roll", f"🛡 [#9ece6a]{a.name}[/] → {t.name} · {_an(atk)} · {shown} vs AC {ac}{covered} · "
                             f"{CRIT if crit else HIT if hit else MISS}",
                     f"{a.name} attacks {t.name}{' (with Bardic Inspiration)' if boost else ''}: "
                     f"{'crit' if crit else 'hit' if hit else 'miss'}")] + mirrored
@@ -4285,8 +4290,8 @@ def _monster_attack_roll(state: GameState, dice: Dice, m: Combatant, atk: dict, 
     if _blown_aside(state, m.range == "far", atk["name"],
                     bool(atk.get("ranged") or (atk.get("thrown") and m.range == "far"))):
         wind = titled(ch.concentration)
-        return [Event("roll", f"💨 {m.name}'s {atk['name'].lower()} is caught by your {wind} and torn away: a "
-                              "miss.", f"{m.name}'s {atk['name']} deflected by {wind} (miss)")]
+        return [Event("roll", f"💨 {m.name}'s {_an(atk).lower()} is caught by your {wind} and torn away: a "
+                              "miss.", f"{m.name}'s {_an(atk)} deflected by {wind} (miss)")]
     sources = [rules.condition_effect(m.conditions, "attack"), rules.attacked_effect(ch.conditions, near), extra_adv]
     if m.ctype == "elemental" and ch.item_flag("elemental_bane"):  # (a Ring of Elemental Command)
         sources.append(-1)
@@ -4409,8 +4414,8 @@ def _monster_attack_roll(state: GameState, dice: Dice, m: Combatant, atk: dict, 
     verdict = CRIT if crit else (HIT if hit else MISS)
     note = f" [dim]({', '.join(why)})[/dim]" if why else ""
     shown = f"{ac} → {ch.ac + cover} with Shield" if shield else f"{ac}"
-    events = [Event("roll", f"🗡 [#f7768e]{m.name}[/] · {atk['name']} · {r.detail()} vs your AC {shown} · {verdict}{note}",
-                    f"{m.name} {atk['name']}: {'crit' if crit else 'hit' if hit else 'miss'}")] + shield + cutting
+    events = [Event("roll", f"🗡 [#f7768e]{m.name}[/] · {_an(atk)} · {r.detail()} vs your AC {shown} · {verdict}{note}",
+                    f"{m.name} {_an(atk)}: {'crit' if crit else 'hit' if hit else 'miss'}")] + shield + cutting
     if not hit and atk.get("miss_half") and ch.hp > 0:  # (a black dragon's Acid Arrow splashes you anyway)
         r = dice.roll(atk["damage"])
         events.append(Event("roll", f"   💥 It splashes you: {r.detail()} {atk['type']}, halved to {r.total // 2}",
@@ -4491,11 +4496,11 @@ def _monster_attack_roll(state: GameState, dice: Dice, m: Combatant, atk: dict, 
                f"{m.name}'s mouths drag you down. You have died, and your body is absorbed into it, leaving only "
                "your gear behind.")
         events.append(Event("combat", f"[b #f7768e]💀 {how}[/]",
-                            f"PC died: {m.name}'s {atk['name']} dropped them to 0 HP ({how})"))
+                            f"PC died: {m.name}'s {_an(atk)} dropped them to 0 HP ({how})"))
     if atk.get("on_hit", {}).get("drain"):  # (a specter's Life Drain: max HP down by all the damage taken,
         only = atk["on_hit"]["drain"]  # even past 0 HP; a clay golem's Slam: only the acid)
         taken = sum(a // 2 if kind in ch.resist else a for a, kind in dealt if only is True or kind == only)
-        events += actions.drain_max_hp(state, taken, f"{m.name}'s {atk['name']}")
+        events += actions.drain_max_hp(state, taken, f"{m.name}'s {_an(atk)}")
     events += _storms_thunder(state, dice, m, before - ch.hp - ch.temp_hp)
     events += _hellish_rebuke(state, dice, m, before - ch.hp - ch.temp_hp)
     if not atk.get("ranged") and m.range == "close" and m.active:
@@ -4530,7 +4535,7 @@ def _stabilized(state: GameState, m: Combatant, atk: dict) -> list[Event]:
     ch.death.stable = True
     events = [Event("combat", f"   [#e0af68]{m.name}'s poison keeps you alive but helpless: you're stable at 0 HP, "
                               "and poisoned and paralysed for an hour.[/]",
-                    f"{m.name}'s {atk['name']} dropped the PC: stable (no death saves), poisoned and paralyzed for "
+                    f"{m.name}'s {_an(atk)} dropped the PC: stable (no death saves), poisoned and paralyzed for "
                     "1 hour (Lesser Restoration ends it)")]
     events += actions.set_condition(state, "poisoned", True, minutes=60, hold=False)
     if "poisoned" in ch.conditions:
@@ -4629,7 +4634,7 @@ def _on_hit_effects(state: GameState, dice: Dice, m: Combatant, atk: dict, charg
     if (on_hit.get("festers") and on_hit.get("save") and ch.hp <= 0 and not ch.death.dead and sick
             and sick not in ch.conditions):  # (a pit fiend's bite poisons even the one it drops: no healing them)
         ev, ok = actions.saving_throw(state, dice, on_hit["save"], on_hit["dc"], vs_condition=sick,
-                                      why=f"against {m.name}'s {atk['name']}", stakes=f"If it fails, you're {sick}.")
+                                      why=f"against {m.name}'s {_an(atk)}", stakes=f"If it fails, you're {sick}.")
         events += ev
         if not ok:
             events += actions.set_condition(state, sick, True, rounds=on_hit.get("rounds"), save=on_hit["save"],
@@ -4641,7 +4646,7 @@ def _on_hit_effects(state: GameState, dice: Dice, m: Combatant, atk: dict, charg
         return events
     if on_hit.get("wound") and "wounded" not in ch.conditions:  # (a bearded devil's glaive)
         ev, ok = actions.saving_throw(state, dice, on_hit["save"], on_hit["dc"], why=f"against {m.name}'s "
-                                      f"{atk['name']}", stakes=f"If it fails, an infernal wound: you lose "
+                                      f"{_an(atk)}", stakes=f"If it fails, an infernal wound: you lose "
                                                                f"{on_hit['wound']} HP at the start of each of your "
                                                                "turns until it's closed.")
         events += ev
@@ -4650,8 +4655,8 @@ def _on_hit_effects(state: GameState, dice: Dice, m: Combatant, atk: dict, charg
     limit = on_hit.get("max_size")
     if limit and SIZES.index(ch.size) > SIZES.index(limit):  # ("If the target is a Medium or smaller creature")
         what = "grab" if on_hit.get("grapple") or on_hit.get("attach") else "knock down"
-        events.append(info(f"[dim]   You're too big for {m.name}'s {atk['name']} to {what}.[/dim]",
-                           f"PC is too big ({ch.size}) for {m.name}'s {atk['name']} effect"))
+        events.append(info(f"[dim]   You're too big for {m.name}'s {_an(atk)} to {what}.[/dim]",
+                           f"PC is too big ({ch.size}) for {m.name}'s {_an(atk)} effect"))
         on_hit = {}
     if charge is not None and charge.get("prone", True) and "prone" not in ch.conditions:
         events.append(info(f"   {m.name} rushed in: the blow knocks you flat.", f"{m.name}'s charge knocks the PC prone"))
@@ -4693,13 +4698,13 @@ def _on_hit_effects(state: GameState, dice: Dice, m: Combatant, atk: dict, charg
     if cond and on_hit.get("save"):
         unless = on_hit.get("unless", "")
         if unless and unless in ch.species.lower():
-            events.append(info(f"[dim]   As an {unless}, you can't be {cond} by {m.name}'s {atk['name']}.[/dim]",
+            events.append(info(f"[dim]   As an {unless}, you can't be {cond} by {m.name}'s {_an(atk)}.[/dim]",
                                f"PC is immune ({unless}) to {m.name}'s {cond}"))
         else:
             rounds = on_hit.get("rounds")
             lasts = " until the end of your next turn" if rounds == 1 else ""
             ev, ok = actions.saving_throw(state, dice, on_hit["save"], on_hit["dc"], vs_condition=cond,
-                                          why=f"against {m.name}'s {atk['name']}",
+                                          why=f"against {m.name}'s {_an(atk)}",
                                           stakes=f"If it fails, you're {cond}{lasts}.")
             events += ev
             total = actions.LAST_SAVE.get("total")
@@ -4838,7 +4843,7 @@ def _shield_spell(state: GameState, m: Combatant, atk: dict, r, cover: int = 0) 
     if not slot or _slot_spent_this_turn(enc):
         return []
     left = ch.slots_left(slot)
-    if actions.choose("🛡 Shield", f"{m.name}'s {atk['name']} rolled {r.total}: that hits your AC {ch.ac + cover}.\n"
+    if actions.choose("🛡 Shield", f"{m.name}'s {_an(atk)} rolled {r.total}: that hits your AC {ch.ac + cover}.\n"
                       f"Cast Shield with your reaction? +5 AC until the start of your next turn (AC {ch.ac + cover + 5}), "
                       f"so this attack misses. It uses a level {slot} slot ({left} left).",
                       ["Cast Shield", "Take the hit"], default=1) != 0:
@@ -4892,7 +4897,7 @@ def _cutting_words(state: GameState, dice: Dice, m: Combatant, atk: dict, r, ac:
     over = r.total - ac + 1  # (what the die has to roll for it to miss)
     options = ([f"Its attack roll (a {over} or more on the d{die} makes it miss)"] if can_miss else []) + [
         f"Its damage (1d{die} less)", "Save it"]
-    pick = actions.choose("🗯 Cutting Words", f"{m.name}'s {atk['name']} rolled {r.total}: that hits your AC {ac}.\n"
+    pick = actions.choose("🗯 Cutting Words", f"{m.name}'s {_an(atk)} rolled {r.total}: that hits your AC {ac}.\n"
                           f"Use your reaction and a Bardic Inspiration ({ch.uses_left('bardic inspiration')} left) "
                           f"to heckle it? Roll a d{die} and take it off...", options, default=len(options) - 1)
     if pick >= len(options) - 1:
@@ -6875,14 +6880,14 @@ def _deflect_attacks(state: GameState, dice: Dice, m: Combatant, atk: dict, deal
     if sum(a for a, _ in dealt) or not ch.uses_left("focus points") or not m.active or not ch.martial_arts:
         return events
     dc = 8 + ch.mod("WIS") + ch.prof
-    if actions.choose("🖐 Deflect Attacks", f"You caught all of {m.name}'s {atk['name']}! Spend a Focus Point "
+    if actions.choose("🖐 Deflect Attacks", f"You caught all of {m.name}'s {_an(atk)}! Spend a Focus Point "
                       f"({ch.uses_left('focus points')} left) to send it back? {m.name} makes a DEX save (DC {dc}) or "
                       f"takes 2d{ch.ma_die}{signed(ch.mod('DEX'))}.", ["Send it back", "Not now"], default=1) != 0:
         return events
     ch.spend_use("focus points")
     ev, ok = _monster_save(dice, m, "DEX", dc)
-    events += [Event("combat", f"   🖐 You send the {atk['name'].lower()} back at {m.name} (1 Focus Point)",
-                     f"PC spends a Focus Point to send {m.name}'s {atk['name'].lower()} back at it (DEX save)"), ev]
+    events += [Event("combat", f"   🖐 You send the {_an(atk).lower()} back at {m.name} (1 Focus Point)",
+                     f"PC spends a Focus Point to send {m.name}'s {_an(atk).lower()} back at it (DEX save)"), ev]
     if not ok:
         back = dice.roll(_hurt(state, f"2d{ch.ma_die}{signed(ch.mod('DEX'))}"))
         events.append(Event("roll", f"   🖐 You send it back · {back.detail()} {atk['type']}"))
@@ -7002,7 +7007,7 @@ def _beast_attack(state: GameState, dice: Dice, t: Combatant) -> list[Event]:
             why.append(label)
     ac, covered = _ac_against(t)
     r, notes = d20_test(state, dice, [(atk["name"], atk["bonus"])], rules.combine(*sources), target=ac, attack=True,
-                        label=f"Your {atk['name'].lower()} attack on {t.name}")
+                        label=f"Your {_an(atk).lower()} attack on {t.name}")
     crit = r.natural == 20
     hit = crit or (r.natural != 1 and r.total >= ac)
     hit, ac, shielded = _shield_up(t, r, ac, hit, crit)
@@ -7014,9 +7019,9 @@ def _beast_attack(state: GameState, dice: Dice, t: Combatant) -> list[Event]:
         shielded, crit = shielded + mirrored, crit and hit
     crit = crit or (hit and rules.auto_crit(t.conditions, True))
     note = f" [dim]({', '.join(why)})[/dim]" if why else ""
-    events.append(Event("roll", with_notes(f"🐾 [b]{atk['name']}[/b] → {t.name} · {r.detail()} vs AC {ac}{covered} · "
+    events.append(Event("roll", with_notes(f"🐾 [b]{_an(atk)}[/b] → {t.name} · {r.detail()} vs AC {ac}{covered} · "
                                            f"{CRIT if crit else HIT if hit else MISS}{note}", notes),
-                        gm_notes(f"PC ({ch.form}) attacks {t.name} with its {atk['name'].lower()}: "
+                        gm_notes(f"PC ({ch.form}) attacks {t.name} with its {_an(atk).lower()}: "
                                  f"{'crit' if crit else 'hit' if hit else 'miss'}", notes)))
     events += shielded
     events += _reveal(state)

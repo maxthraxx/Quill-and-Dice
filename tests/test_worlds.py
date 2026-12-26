@@ -268,3 +268,15 @@ def test_the_games_own_text_uses_the_worlds_longer_names_and_coins():
     assert naming.in_text("Dim light everywhere") == "Dim light everywhere"  # (one word: could be an ordinary one)
     _, events = gm_tools.dispatch(s, Dice(), "change_inventory", {"item": "grave salt", "qty": 2, "reason": "found"})
     assert events[0].text == "🎒 Gained: Grave salt ×2" and s.character.find_item("holy water").qty == 2
+
+
+def test_an_enemys_attack_shows_the_worlds_name_for_its_weapon():
+    from quill import combat, commands
+    folder = Path(worlds.__file__).parent / "data" / "settings" / "Solace Bay"
+    s = GameState(premade(), location="Test")
+    worlds.begin(s, worlds.read(folder)[0])
+    d = Dice(Scripted([20, 1] + [10] * 200))  # (the hero first)
+    combat.start_combat(s, d, [{"kind": "thug"}])
+    s.encounter.action_used = True
+    texts = [e.text for e in commands.handle(s, d, "/end").events]
+    assert any("Thug[/] · Heavy baton ·" in t for t in texts) and not any("· Mace ·" in t for t in texts)
