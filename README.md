@@ -5,9 +5,9 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/reveler-hub/Quill-and-Dice/tests.yml?branch=main&label=tests)](https://github.com/reveler-hub/Quill-and-Dice/actions/workflows/tests.yml)
 [![License](https://img.shields.io/github/license/reveler-hub/Quill-and-Dice)](LICENSE)
 
-A single-player fantasy roleplaying game in your browser or terminal, made for new players but also welcomes experienced players as well, with Claude, Gemini, ChatGPT, OpenRouter or a Local model as the Game Master.
+A single-player roleplaying game in your browser or terminal, in a fantasy world or a world of your own, made for new players but also welcomes experienced players as well, with Claude, Gemini, ChatGPT, OpenRouter or a Local model as the Game Master.
 
-For players aged 13 and up: the adventures include fantasy combat and danger.
+For players aged 13 and up: the adventures include combat and danger (and, in the city world, guns and crime).
 
 <img width="2293" height="1232" alt="Quill and Dice demo vid" src="https://github.com/user-attachments/assets/e8fadf7c-cbbe-45a9-bd6f-cd1a8025654f" />
 
@@ -61,7 +61,7 @@ to read more about the rules themselves, the SRD is available at https://www.dnd
 
 A few things are simpler than at a real table, which experienced players may want to know:
 
-- One hero, plus any companions who join you in the story. The game plays their turns, unless you take them
+- One hero (and, in some settings, their partner), plus any companions who join you in the story. The game plays their turns, unless you take them
   over (see [Companions](#companions)).
 - No battle map. Each enemy is either *close* (within reach) or *far* (about 30 feet away).
 - All twelve classes (barbarian, bard, cleric, druid, fighter, monk, paladin, ranger, rogue, sorcerer, warlock and
@@ -92,7 +92,8 @@ turn, `/attack` an enemy, `/ready` or `/end`. `/control mira off` hands them bac
 When you start a new hero, you can pick a written story instead of a random adventure. The game comes with an
 example, **The Drowned Bell**: a bell rings at night from the bottom of a lake, and a fishing village wants it
 to stop. It's a file in your `stories` folder, so you can play it, open it to see how a story is written, or copy
-it to start your own.
+it to start your own. Solace Bay's story, **The Wexley Case**, is there too (don't open that one before you've
+played it: its secrets are in the file).
 
 You can write your own, too. A story is a text file whose name ends in `.md` (like `the-drowned-bell.md`), which
 you can write in any text editor. Inside, it's plain text under a few headings: where it starts, the people in it
@@ -101,6 +102,51 @@ answers. When the story starts, the game picks one of the answers in secret, so 
 can be surprised. The GM follows the story as a guide, but you can still do anything, and the game's rules
 decide every roll, fight and reward. Put your stories in the `stories` folder next to your saves (`/story`
 shows where); the how-to there explains the rest. Each hero plays one story, and `/story` shows which.
+
+## Settings: other worlds
+
+Fantasy is only the first world. When you start a new hero, you pick a **setting** first (the world the story
+happens in), then a story, then a hero. A setting renames what's already in the game: a line like
+`Ranger = Hunter` makes a Hunter that plays exactly like a ranger. It can rename classes, skills, species,
+spells, weapons, items, monsters, money and even the game's own words ("spell" can become "program"), describe
+them its own way, and leave out what isn't in its world (no dragons, or no magic for heroes). The rules
+underneath stay the same, and the game checks every name.
+
+The game comes with two: **Fantasy**, the classic world, and **Solace Bay** (below). Each is a folder of text
+files in your `settings` folder, next to your saves, so you can play them, open them to see how they're made,
+or copy one to build your own world. The how-to there explains the rest. To share a setting, just send the
+folder: it's only text.
+
+(A setting here means a world to play in. It's nothing to do with the game's options file, `settings.toml`,
+further down.)
+
+### Solace Bay
+
+A bright, clean, near-future city where everything works, crime keeps going down, and everyone carries a
+**DigiDaemon**: a cheerful AI partner on their handheld, made by one big company. Shiny on top, rotten
+underneath. You play a human hero and their DigiDaemon together. Humans fight, sneak and talk; DigiDaemons run
+programs (spells), hack, and heal you through your health band. Money is credits, monsters are viruses, and
+potions are repair files. Its first story is **The Wexley Case**: a private investigator with nothing to do
+gets a visitor, because a neighbour's husband never came home and his wife seems a bit off.
+
+## Partners
+
+A setting can give every hero a **partner**, a second hero you make with them, who levels up with them, and
+that you play too (in Solace Bay, the DigiDaemon). Press **F3** or type `/partner` to flip the sheet between
+them: whoever is showing is who your commands are for. Or just say it: "Vector, open the door."
+
+- **Fights:** each takes their own turns. A partner at 0 HP is only knocked out, never gone for good.
+- **Backing up:** one of you fights while the other helps from out of reach, where enemies can't get at them:
+  hacking, sending a potion (`/send`), giving Advantage on the other's next attack (`/assist`), or healing and
+  protecting them. `/step out` and `/step in` switch between the two.
+- **Upgrades:** partners install upgrade files found in the story (`/install`): a hacking module, a skill,
+  extra toughness, a program and more. How many fit depends on their level.
+- **Duels:** a rival can challenge you, for money, an upgrade or pride. Nobody dies in a duel.
+
+In worlds with computers you can **hack** doors, cameras, lights, cars and cash machines (`/hack`). Guarded
+systems take several rolls, and each failure raises the alarm. In a fight a hack can kill the lights or take
+over a turret, and a partner can take over a drone or a robot and fight through it (`/ride`). Worlds with
+**modern guns** have handguns, rifles and shotguns: each holds a few shots, and `/reload` is a Bonus Action.
 
 ## Magic items
 
@@ -234,7 +280,7 @@ messages are short. You can read more on the wiki:
 
 ### Settings
 
-Settings live in a file, `settings.toml`, which the game makes the first time it starts:
+The game's options (not the worlds above) live in a file, `settings.toml`, which the game makes the first time it starts:
 
 - Linux: `~/.config/quill-and-dice/settings.toml`
 - Mac: `~/Library/Application Support/quill-and-dice/settings.toml`
