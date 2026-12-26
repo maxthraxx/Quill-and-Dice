@@ -280,3 +280,55 @@ def test_an_enemys_attack_shows_the_worlds_name_for_its_weapon():
     s.encounter.action_used = True
     texts = [e.text for e in commands.handle(s, d, "/end").events]
     assert any("Thug[/] · Heavy baton ·" in t for t in texts) and not any("· Mace ·" in t for t in texts)
+
+
+SOLACE = Path(worlds.__file__).parent / "data" / "settings" / "Solace Bay"
+
+
+def test_a_worlds_words_show_in_the_games_text_and_work_as_commands():
+    from quill import commands
+    w, problems = worlds.read(SOLACE)
+    assert not problems and w.words["spell"] == "Program" and w.as_saved()["words"] == w.words
+    s = GameState(premade(), location="Test")
+    worlds.begin(s, w)
+    said = naming.in_text("Cast any ritual spell in your spellbook. SPELLS: 2 cantrips, half your wizard level.")
+    assert said == "Run any ritual program in your program library. PROGRAMS: 2 small programs, half your Hacker level."
+    assert naming.in_text("Expertise in Arcana or Religion.") == "Expertise in Tech or Belief."
+    said = naming.in_text("  [b]/spells[/]      Yours (/cast fire bolt)")
+    assert said == "  [b]/programs[/]    Yours (/run fire bolt)"
+    assert naming.real("program scroll (firebomb)", "gear") == "spell scroll (fireball)"
+    assert naming.real("program library", "gear") == "spellbook"
+    assert naming.real("eldritch blast", "spell") == "eldritch blast"  # (only an item's name is read back)
+    d = Dice()
+    assert [e.text for e in commands.handle(s, d, "/programs").events] == \
+        [e.text for e in commands.handle(s, d, "/spells").events]
+    assert "Unknown command" not in commands.handle(s, d, "/run fire bolt").events[0].text
+    s.save()
+    back = GameState.load(s.save_path())
+    assert back.world["words"] == w.words
+    worlds.begin(s, None)
+    assert naming.in_text("cast a spell") == "cast a spell" and "Unknown command" in \
+        commands.handle(s, d, "/programs").events[0].text
+
+
+def test_a_word_that_isnt_one_is_a_problem(tmp_path):
+    folder = tmp_path / "Odd"
+    shutil.copytree(MARCHES, folder)
+    (folder / "world.md").write_text((folder / "world.md").read_text() + "\n## Words\n- Spell = 3 things!\n")
+    w, problems = worlds.read(folder)
+    assert any("world.md, Words" in p for p in problems) and not w.words
+
+
+def test_a_partners_feat_says_its_own_background():
+    from quill import commands
+    w, _ = worlds.read(SOLACE)
+    s = GameState(premade(), location="Test")
+    worlds.begin(s, w)
+    s = GameState(worlds.make_hero(w.heroes[0]), location="Test")
+    worlds.begin(s, w)
+    s.partner = worlds.make_hero(w.partners[0])  # (Vector, trained as a sage: Systems training)
+    s.act_as("partner")
+    text = naming.in_text("\n".join(e.text for e in commands.handle(s, Dice(), "/features").events))
+    assert "Systems training feat" in text and "Engineer feat" not in text
+    assert "Built into your model" in text and "gnome" not in text.lower()
+    assert not any(w_ in text.lower() for w_ in ("wizard", "cantrip", "spell", "arcana"))

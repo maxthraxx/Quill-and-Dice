@@ -279,6 +279,9 @@ def _pending_followup(state: GameState, dice: Dice, kind: str, success: bool | N
     return events
 
 
+WORDED = ("spells", "cast")  # commands a world's words can rename too ("Spell = Program": /programs)
+
+
 def handle(state: GameState, dice: Dice, line: str) -> Outcome:
     line = line.strip()
     if not line.startswith("/"):
@@ -289,6 +292,9 @@ def handle(state: GameState, dice: Dice, line: str) -> Outcome:
     name = ALIASES.get(cmd, cmd)
     if name == naming.partner_word().lower() and name not in COMMANDS:  # (/digidaemon, in a world that says so)
         name = "partner"
+    worded = {naming.words(c).lower(): c for c in WORDED}  # (/programs and /run, in a world whose words say so)
+    if name not in COMMANDS and name in worded:
+        name = worded[name]
     fn = COMMANDS.get(name)
     if not fn:
         return Outcome([error(f"Unknown command /{cmd}. Type /help.")])
@@ -726,7 +732,9 @@ MODEL_TRAITS = {"Draconic Ancestry": ("Burst type", "It sets your Burst's and Da
                 "Otherworldly Presence": ("Unlicensed code", None)}
 MODEL_WORDS = {"Breathe your ancestry's damage": "Fire your burst's damage",
                "your ancestry's type": "your burst's type", "to grow wings and fly": "to fly",
-               "A gift from your giant ancestors": "A built-in power"}
+               "A gift from your giant ancestors": "A built-in power",
+               "Magic from your elf lineage": "Built into your model", "Magic from your gnome lineage":
+               "Built into your model", "Magic from your fiendish legacy": "Built into your model"}
 
 
 def _version_name(ch) -> str:
@@ -794,13 +802,16 @@ def features_text(ch) -> str:
         if n.endswith(" (free)"):
             spell = n.removesuffix(" (free)")
             traits += [f"  [b]{titled(spell)}[/b] [dim](free)[/dim]  [#7aa2f7]{left}/{mx} left[/]",
-                       (f"      [dim]A spell from your species you can cast once per long rest without a slot. "
+                       (f"      [dim]A spell from your {'model' if model else 'species'} you can cast once per long "
+                        "rest without a slot. "
                         f"(/cast {spell})[/dim]")]
     groups[ch.species_shown if ch.is_partner else titled(ch.species)] = traits
     feats = []
     for f in ch.feats:
         left = next((f"  [#7aa2f7]{lft}/{mx} left[/]" for n, lft, mx in loose if f.startswith(n)), "")
-        feats += [f"  [b]{escape(titled(f))}[/b]  [dim]{titled(ch.feat_source(f))} feat[/dim]{left}",
+        source = ch.feat_source(f)
+        source = naming.background(source, ch.is_partner) if source == ch.background else titled(source)
+        feats += [f"  [b]{escape(titled(f))}[/b]  [dim]{source} feat[/dim]{left}",
                   f"      [dim]{escape(O.FEATS.get(f, {}).get('desc', ''))}[/dim]"]
     groups["Feats"] = feats
     groups["Invocations"] = [line for i in ch.invocations for line in entry(titled(i), C.INVOCATIONS[i][1])]

@@ -61,3 +61,18 @@ nobody asks questions. Mysteries more than gore.
 - Gold pieces = Credits
 - Silver pieces = Bits
 - Copper pieces = Chips
+
+## Words
+# The game's own words, in this world's: wherever the game would say the old one, it says the new.
+
+- Spell = Program
+- Cantrip = Small program
+- Spellbook = Program library
+- Spellcasting = Programming
+- Spellcaster = Programmer
+- Cast = Run
+- Casting = Running
+- Arcane = Code
+- Evocation = Blast
+- Magic Initiate = Code Initiate
+- Floating spectral hand = Gadget you take over

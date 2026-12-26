@@ -185,11 +185,12 @@ class CharacterSheet(VerticalScroll):
         if res or c.heroic_inspiration or c.masteries or feats:
             yield Static("/FEATURES", classes="section-title")
             # (the dots start one space past the longest name, so they all line up: at least under the skill bonuses)
-            pad = min(20, max([19] + [len(titled(name)) for name, *_ in res]))
+            said = {name: naming.in_text(titled(name)) for name, *_ in res}  # (a setting's words: "Code Recovery")
+            pad = min(20, max([19] + [len(n) for n in said.values()]))
             for name, left, mx in res:
                 uses = (f"[b #7aa2f7]{left}[/][dim]/{mx}[/dim]" if mx > 6  # (a pool: Lay on Hands, sorcery points)
                         else f"[b #7aa2f7]{'● ' * left}[/][dim]{'○ ' * (mx - left)}[/dim]")
-                yield Static(f"{titled(name):<{pad}} {uses}", classes="row")
+                yield Static(f"{said[name]:<{pad}} {uses}", classes="row")
             if c.heroic_inspiration:
                 armed = " [dim](ready)[/dim]" if c.inspiration_armed else ""
                 yield Static(f"[#e0af68]✦ Heroic Inspiration[/]{armed}", classes="row")
@@ -197,7 +198,9 @@ class CharacterSheet(VerticalScroll):
                 mastery = E.WEAPONS[w]["mastery"] if w in E.WEAPONS else "?"
                 yield Static(f"[dim]Mastery[/dim] {escape(titled(w))} [#bb9af7]{escape(titled(mastery))}[/]", classes="row")
             for f in feats:
-                yield Static(f"{escape(titled(f))} [dim]{escape(titled(c.feat_source(f)))} feat[/dim]", classes="row")
+                source = c.feat_source(f)
+                source = naming.background(source, c.is_partner) if source == c.background else titled(source)
+                yield Static(naming.in_text(f"{escape(titled(f))} [dim]{escape(source)} feat[/dim]"), classes="row")
 
         s = self.state
         if s.npcs:  # how the people in the story feel about you: the latest changes first
@@ -324,7 +327,7 @@ class SidePanel(VerticalScroll):
                 yield Static(f"🛡 [#9ece6a]{escape(_short(comp.name, 18))}[/] {hp}{told}", classes="row")
 
         if any(c.slots_max) or c.spells:
-            yield Static("/SPELLS", classes="section-title")
+            yield Static("/" + naming.words("SPELLS"), classes="section-title")
             for lvl, mx in enumerate(c.slots_max, 1):
                 if mx:
                     left = c.slots_left(lvl)
@@ -352,7 +355,7 @@ class SidePanel(VerticalScroll):
                 icon, style = {"active": ("◆", "b"), "completed": ("✓", "dim"), "failed": ("✗", "dim")}[q.status]
                 yield Static(f"[{style}]{icon} {escape(q.title)}[/{style}]", classes="row")
 
-        title, tip = self.tip()
+        title, tip = (naming.in_text(t) for t in self.tip())  # (a setting's names and words)
         yield Static(f"💡 {title}", classes="section-title tip-title")
         yield Static(safe_markup(tip), classes="tip")
 
@@ -1314,7 +1317,7 @@ class DungeonApp(App):
                 else:
                     self._pick_hero(first, hero // creation.PER_PAGE)
                 return
-            state = GameState(make(chosen, **pick) if h else make(chosen), location=START_LOCATION)
+            state = GameState(make(chosen, **pick) if h else make(chosen), location=start_location())
             if state.save_path().exists():
                 self.notify(f"There's already a saved game for {chosen}. Use /load to continue it, or pick "
                             "another name.", severity="warning", timeout=8)
@@ -1344,7 +1347,7 @@ class DungeonApp(App):
         if ch is None:  # backed out: to the list of heroes (or out, if the setting has none to list)
             self.call_from_thread(self._pick_hero if self._heroes() else self._cancel_new_game, first)
             return
-        self.call_from_thread(self._begin, GameState(ch, location=START_LOCATION))
+        self.call_from_thread(self._begin, GameState(ch, location=start_location()))
 
     def _ask_new_name(self, default: str) -> str | None:
         """Ask for a name no saved game uses yet."""
@@ -2272,6 +2275,12 @@ class DungeonApp(App):
 
 
 START_LOCATION = "The road to Millbrook"
+
+
+def start_location() -> str:
+    """Where a new hero starts, until the GM says: in a setting, its name ("Solace Bay"), not Millbrook."""
+    world = naming.current()
+    return world["title"] if world and world.get("title") else START_LOCATION
 
 
 def unexpected(e: Exception) -> str:

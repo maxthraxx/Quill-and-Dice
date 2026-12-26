@@ -19,6 +19,11 @@ _ONLY: dict[str, dict[str, set[str]]] = {}  # "hero" / "partner" -> kind -> the 
 _MODELS: dict[str, tuple[str, str]] = {}  # species -> (a partner's name for it, a note): "dwarf" -> "Security model"
 _WORLD: list[dict | None] = [None]  # the world in use, as given to use()
 _IN_TEXT: list[re.Pattern | None] = [None]  # renamed names of two words or more, as written in the game's text
+_WORDS: dict[str, tuple[str, bool]] = {}  # a word in the game's text (lower case) -> (the world's word, a name?)
+_WORDS_IN: list[re.Pattern | None] = [None]
+_UNWORD: dict[str, str] = {}  # the world's word (lower case) -> the game's ("program" -> "spell")
+_UNWORDS: list[re.Pattern | None] = [None]
+NAMED_WORDS = ("class", "subclass", "skill")  # one-word names that are always names in the game's text ("wizard")
 KINDS = ("class", "species", "background", "gear", "spell", "monster", "subclass", "skill")
 
 
@@ -37,6 +42,8 @@ def use(world: dict | None) -> None:
     _LINEAGES.clear()
     _ONLY.clear()
     _MODELS.clear()
+    _WORDS.clear()
+    _UNWORD.clear()
     for r in (world or {}).get("renames", []):
         _SHOWN[r["old"]] = r["new"]
         if r.get("note"):
@@ -55,6 +62,18 @@ def use(world: dict | None) -> None:
         _ONLY[who] = {kind: set(names) for kind, names in kinds.items() if names}
     long = sorted((o for o in _SHOWN if " " in o and "(" not in o), key=len, reverse=True)
     _IN_TEXT[0] = re.compile(r"\b(" + "|".join(re.escape(_title(o)) for o in long) + r")\b") if long else None
+    for r in (world or {}).get("renames", []):
+        if r["kind"] in NAMED_WORDS and " " not in r["old"]:
+            _WORDS[r["old"]] = (r["new"], True)
+    for old, new in ((world or {}).get("words") or {}).items():
+        _WORDS[clean(old)] = (new, False)
+        _UNWORD[clean(new)] = clean(old)
+    back = sorted(_UNWORD, key=len, reverse=True)
+    _UNWORDS[0] = re.compile(r"(?<![\w-])(" + "|".join(re.escape(w) for w in back) + r")(s?)(?![\w-])"
+                             ) if back else None
+    said = sorted(_WORDS, key=len, reverse=True)
+    _WORDS_IN[0] = re.compile(r"(?<![/\w-])(" + "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in said)
+                              + r")(s?)(?![\w-])", re.IGNORECASE) if said else None
 
 
 def current() -> dict | None:
@@ -84,8 +103,19 @@ def shown(name: str) -> str:
 
 
 def real(name: str, kind: str) -> str:
-    """The D&D name a world's name stands for ("fog wolf" -> "wolf"), cleaned up, or the name cleaned up."""
+    """The D&D name a world's name stands for ("fog wolf" -> "wolf"), cleaned up, or the name cleaned up. An item
+    can be in the world's words too ("program scroll" for a spell scroll, in a world where Spell = Program)."""
     low = clean(name)
+    found = _real(low, kind)
+    item, _, inner = low.partition(" (")
+    if kind == "gear" and _UNWORDS[0] and found.partition(" (")[0] == item:  # (not a name the world gave it)
+        said = _UNWORDS[0].sub(lambda m: _UNWORD[clean(m.group(1))] + m.group(2), item)
+        if said != item:
+            return _real(said + (" (" + inner if inner else ""), kind)
+    return found
+
+
+def _real(low: str, kind: str) -> str:
     names = _REAL.get(kind, {})
     if not names and not (kind == "gear" and _REAL.get("spell")):
         return low
@@ -182,12 +212,53 @@ def partners_named(text: str) -> str:
 
 def in_text(text: str) -> str:
     """The game's own text in the world's names: renamed names of two words or more ("Hunter's Mark is always
-    prepared" -> "Mark the Quarry is always prepared"), and coins. One-word names are left, since "Light" or
-    "Wolf" could be an ordinary word there."""
+    prepared" -> "Mark the Quarry is always prepared"), one-word class, subclass and skill names ("wizard level"
+    -> "Hacker level"), the world's own words ("spell" -> "program"), and coins. Other one-word names are left,
+    since "Light" or "Wolf" could be an ordinary word there."""
     pattern = _IN_TEXT[0]
     if pattern:
         text = pattern.sub(lambda m: _SHOWN[clean(m.group(1))], text)
-    return partners_named(money(text))
+    return partners_named(money(words(text)))
+
+
+def _plural(word: str) -> str:
+    if re.search(r"[^aeiou]y$", word):
+        return word[:-1] + "ies"
+    return word + ("es" if re.search(r"(s|x|ch|sh)$", word) else "s")
+
+
+def words(text: str) -> str:
+    """Text with the world's words for the game's own ("Spells" -> "Programs", "cast a spell" -> "run a
+    program"), keeping capitals; not a command ("/cast" stays)."""
+    pattern = _WORDS_IN[0]
+    if not pattern:
+        return text
+
+    def swap(m: re.Match) -> str:
+        said, many = m.group(1), m.group(2)
+        new, name = _WORDS[clean(said)]
+        if many:
+            new = _plural(new)
+        if said.isupper() and len(said) > 1:
+            return new.upper()
+        if said[0].isupper() or name:
+            return new[:1].upper() + new[1:]
+        return new[:1].lower() + new[1:]
+
+    def command(m: re.Match) -> str:  # (a command a world's word renames: "/spells" -> "/programs")
+        old, tag, gap = m.group(1), m.group(2), m.group(3)
+        new = pattern.sub(swap, old).lower()
+        if not re.fullmatch(r"[a-z]+", new):
+            return m.group(0)
+        tag = tag or ""
+        if len(gap) > 1:  # (a column, as in /help: kept lined up)
+            gap = " " * max(1, len(gap) + len(old) - len(new))
+        return "/" + new + tag + gap
+    return _COMMANDS.sub(command, pattern.sub(swap, text))
+
+
+_COMMANDS = re.compile(r"(?<![\w/])/(spells|cast)(?![\w-])(\[/[^\]]*\])?( *)")  # (commands.WORDED; a markup
+# end, as in /help's "[b]/spells[/]  ")
 
 
 def money(text: str) -> str:

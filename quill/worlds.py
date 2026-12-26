@@ -91,6 +91,7 @@ class World:
     renames: list[Rename] = field(default_factory=list)
     removed: dict[str, list[str]] = field(default_factory=dict)  # kind -> D&D names
     money: dict[str, str] = field(default_factory=dict)  # "gp" -> "Crowns"
+    words: dict[str, str] = field(default_factory=dict)  # the game's own words in this world ("spell" -> "Program")
     lineages: dict[str, list[str]] = field(default_factory=dict)  # species -> the only lineages in this world
     heroes: list[Hero] = field(default_factory=list)
     partner: bool = False  # every hero here has a partner, a second hero made with them ("Partner: yes")
@@ -117,7 +118,8 @@ class World:
                 "renames": [{"kind": r.kind, "old": r.old, "new": r.new, "note": r.note, "also": r.also}
                             for r in self.renames],
                 "removed": {k: list(v) for k, v in self.removed.items() if v},
-                "money": dict(self.money), "lineages": {k: list(v) for k, v in self.lineages.items()},
+                "money": dict(self.money), "words": dict(self.words),
+                "lineages": {k: list(v) for k, v in self.lineages.items()},
                 "partner": self.partner, "partner_name": self.partner_name, "hacking": self.hacking,
                 "hero_magic": self.hero_magic, "background_question": self.background_question,
                 "partner_question": self.partner_question,
@@ -330,6 +332,28 @@ def _money(body: list[str], world: World, problems: list[str]) -> None:
                             "Copper pieces.")
         elif new and len(new) <= NAME_MAX:
             world.money[unit] = new
+
+
+WORD = r"[A-Za-z][A-Za-z' -]{0,29}"
+WORDS_MAX = 40
+
+
+def _words(body: list[str], world: World, problems: list[str]) -> None:
+    """world.md's "## Words": the game's own words in this world ("- Spell = Program")."""
+    for line in body:
+        item = _item(line)
+        if item is None or "=" not in item:
+            continue
+        old, _, new = item.partition("=")
+        old, new = _plain(old).strip(" ."), _plain(new.partition(":")[0]).strip(" .")
+        if not (re.fullmatch(WORD, old) and re.fullmatch(WORD, new)):
+            problems.append(f"world.md, Words: \"{old[:30]} = {new[:30]}\" should be a word or a few (letters "
+                            "only, up to 30), like \"Spell = Program\".")
+        elif len(world.words) >= WORDS_MAX:
+            problems.append(f"world.md, Words: at most {WORDS_MAX}.")
+            return
+        else:
+            world.words[naming.clean(old)] = new
 
 
 def _models(body: list[str], where: str, world: World, problems: list[str]) -> None:
@@ -758,6 +782,8 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
     for heading, body in sections:
         if heading.lower() == "money":
             _money(body, world, problems)
+        elif heading.lower() == "words":
+            _words(body, world, problems)
         else:
             guide.append(f"## {heading}\n" + "\n".join(body).strip())
     world.guide = "\n\n".join(guide).strip()
@@ -861,6 +887,12 @@ GM as it is (The world, Tone, Places, Factions...).
 - Gold pieces = Crowns
 - Silver pieces = Shillings
 - Copper pieces = Pennies
+
+## Words
+- Spell = Charm
+
+(Words: the game's own words in this world's, wherever the game says them: "Spell = Charm" shows Charm for
+spell and Charms for spells. Any word or a few: Cantrip, Cast, Spellbook, Magic...)
 
 (Add a line "Partner: yes" under the title, and every hero in this world has a partner: a second hero you make
 with them, who levels up with them and that you play too. When a partner drops to 0 HP they're only knocked
@@ -1014,6 +1046,9 @@ def gm_text(state: GameState) -> str:
     money = w.get("money", {})
     if money:
         lines.append("- money: " + ", ".join(f"{u} = {n}" for u, n in money.items()))
+    said = w.get("words", {})
+    if said:
+        lines.append("- the app's own words (use them too): " + ", ".join(f"{o} = {n}" for o, n in said.items()))
     models = w.get("models", {})
     if models:
         lines += ["", ("Partners here are models, each a D&D species (a hero is only ever the species' own name): the "
