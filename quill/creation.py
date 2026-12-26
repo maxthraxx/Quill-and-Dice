@@ -21,6 +21,7 @@ from .character import (
     clean_backstory,
     clean_pronouns,
     origin_feat,
+    swapped,
 )
 from .data import classes as C
 from .data import origins as O
@@ -388,7 +389,8 @@ def _skills(c: dict, ask: Ask, _name: AskName) -> bool:
 
 def _gear(c: dict, ask: Ask, _name: AskName) -> bool:
     bg = O.BACKGROUNDS[c["background"]]
-    kit = ", ".join(f"{item}" + (f" ×{n}" if n > 1 else "") for item, n in bg["kit"])
+    given = [swapped(item, n) for item, n in bg["kit"]]  # (a setting's swaps: what they'd really get)
+    kit = ", ".join(titled(item) + (f" ×{n}" if n > 1 else "") for item, n in given if item)
     i = _pick(ask, "🎒 Background gear", f"You get your class's weapons and armor either way. Your background "
               f"adds either its gear ({kit}) and {bg['gold']} GP, or 50 GP to spend however you like.",
               ["The background's gear", "50 GP instead"])

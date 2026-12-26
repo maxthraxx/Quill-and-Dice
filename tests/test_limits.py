@@ -365,3 +365,37 @@ def test_a_partner_background_has_its_own_name_and_question(tmp_path):
         assert back.world["partner_backgrounds"]["soldier"][0] == "Guard training"
     finally:
         naming.use(None)
+
+
+def test_a_setting_can_swap_starting_gear():
+    from pathlib import Path
+
+    from quill.character import build_character
+    world, problems = worlds.read(Path(worlds.__file__).parent / "data" / "settings" / "Solace Bay")
+    assert problems == [] and world.swaps["quiver"] == ["", 0] and world.swaps["arrows"] == ["bullets", 30]
+    s = GameState(worlds.make_hero(world.heroes[0]))
+    worlds.begin(s, world)
+    scores = {"STR": 15, "DEX": 14, "CON": 13, "INT": 12, "WIS": 10, "CHA": 8}
+    try:
+        ruth = worlds.make_hero(world.heroes[0], cls="rogue")  # (the swap gives her a handgun: no second one)
+        names = [i.name for i in ruth.inventory]
+        assert names.count("handgun") == 1 and ruth.find_item("bullets").qty == 30
+        assert not {"shortbow", "arrows", "quiver"} & set(names)
+        tracker = build_character("T", "elf", "ranger", scores, level=3, background="soldier", who="partner")
+        assert tracker.weapon == "revolver" and "revolver" in tracker.masteries and "longbow" not in tracker.masteries
+        assert tracker.find_item("bullets").qty == 60  # (the class's arrows and the background's)
+        assert "shortbow becomes handgun" in worlds.gm_text(s) and "quiver becomes nothing" in worlds.gm_text(s)
+        back = GameState.from_dict(json.loads(json.dumps(s.to_dict())))
+        assert back.world["swaps"]["longbow"] == ["revolver", 0]
+    finally:
+        naming.use(None)
+    assert build_character("R", "human", "rogue", scores).find_item("shortbow")  # (plain D&D: the bow)
+
+
+def test_a_swap_needs_gear_the_game_knows(tmp_path):
+    folder = tmp_path / "Swap Marches"
+    shutil.copytree(MARCHES, folder)
+    gear = folder / "gear.md"
+    gear.write_text((gear.read_text() if gear.exists() else "# Gear\n") + "\n## Swaps\n- Shortbow = Laser gun\n")
+    _, problems = worlds.read(folder)
+    assert any("Laser gun" in p for p in problems), problems

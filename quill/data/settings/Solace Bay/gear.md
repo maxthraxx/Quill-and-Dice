@@ -15,6 +15,11 @@
 - Javelin = Throwing spike
 - Shortbow = Compound bow
 - Longbow = Hunting bow
+- Greatsword = Katana
+- Longsword = Combat blade
+- Shortsword = Combat knife
+- Spear = Sharpened pipe
+- Sickle = Box cutter
 
 ## Armour
 - Leather Armor = Armoured jacket
@@ -44,6 +49,22 @@
 - Holy Symbol = Medic's key
 - Druidic Focus = Wild seed
 - Lute = Guitar
+- Flute = Harmonica
+- Ink = Ink refill
+- Caltrops = Road spikes
+- Herbalism Kit = Chemistry kit
+- Calligrapher's Supplies = Sketching kit
+- Gaming Set = Deck of cards
+- Healer's Kit = First aid kit
+- Pouch = Belt bag
+- Traveler's Clothes = Street clothes
+
+## Swaps
+New heroes and DigiDaemons start with these in place of D&D's starting gear.
+- Shortbow = Handgun
+- Longbow = Revolver
+- Arrows = 30 Bullets
+- Quiver = nothing
 
 ## Not in this world
 - Bag of Holding, Carpet of Flying, Broom of Flying

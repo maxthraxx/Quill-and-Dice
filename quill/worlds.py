@@ -99,6 +99,9 @@ class World:
     background_question: str = ""  # "Background question: What did you do before...?": "" keeps the usual one
     partner_question: str = ""  # "Partner background question: What was it trained to do?": the same, for a partner
     partner_backgrounds: dict = field(default_factory=dict)  # background -> [a partner's name for it, a note]
+    swaps: dict = field(default_factory=dict)  # gear.md "## Swaps": starting gear -> [what they get instead
+    # ("" for nothing), how many (0: as many as the old)]
+    swap_lines: list = field(default_factory=list)  # (read once every file is in: gear.md may rename things)
     partners: list[Hero] = field(default_factory=list)  # ready-made ones
     hacking: bool = False  # hacking is a rule here ("Hacking: yes"): the hacking kit, systems, upgrades
     hackers: list[str] = field(default_factory=list)  # the classes and backgrounds trained with the kit (D&D names)
@@ -119,6 +122,7 @@ class World:
                 "hero_magic": self.hero_magic, "background_question": self.background_question,
                 "partner_question": self.partner_question,
                 "partner_backgrounds": {k: list(v) for k, v in self.partner_backgrounds.items()},
+                "swaps": {k: list(v) for k, v in self.swaps.items()},
                 "hackers": list(self.hackers), "guns": self.guns,
                 "only": {who: {k: list(v) for k, v in kinds.items()} for who, kinds in self.only.items()},
                 "models": {k: list(v) for k, v in self.models.items()}}
@@ -525,6 +529,28 @@ def _gear_line(text: str, where: str, world: World, problems: list[str]) -> list
     return list(out.items())
 
 
+def _swaps(world: World, problems: list[str]) -> None:
+    """gear.md's "## Swaps": "- Shortbow = Handgun", "- Arrows = 30 Bullets", "- Quiver = nothing": what a new
+    hero (or partner) gets in place of a piece of their class's or background's starting gear."""
+    where = "gear.md, Swaps"
+    for line in world.swap_lines:
+        item = _item(line)
+        if item is None or "=" not in item:
+            continue
+        old, _, new = (_plain(p).strip(" .") for p in item.partition("="))
+        was = _gear_line(old, where, world, problems)
+        if len(was) != 1:
+            continue
+        if naming.clean(new) in ("nothing", "none", ""):
+            world.swaps[was[0][0]] = ["", 0]
+            continue
+        now = _gear_line(new, where, world, problems)
+        if len(now) != 1:
+            continue
+        counted = bool(re.match(r"\s*\d|.*[x×]\s*\d+\s*$", new, re.IGNORECASE))
+        world.swaps[was[0][0]] = [now[0][0], now[0][1] if counted else 0]
+
+
 def titled_kind(kind: str) -> str:
     return KIND_WORDS[kind].capitalize()
 
@@ -564,6 +590,8 @@ def _other(name: str, text: str, kind: str, world: World, problems: list[str]) -
     for heading, body in sections:
         if heading.lower() == "not in this world":
             _gone_section(kind, body, f"{name}, {heading}", world, problems)
+        elif kind == "gear" and heading.lower() == "swaps":
+            world.swap_lines += body
         else:
             _renames(kind, body, f"{name}, {heading}", world, problems)
 
@@ -746,6 +774,7 @@ def _read(folder: Path) -> tuple[World | None, list[str]]:
         _fits(h, "hero", world, problems)
     for h in world.partners:
         _fits(h, "partner", world, problems)
+    _swaps(world, problems)
     world.gear = _gear_line(gear, "world.md, Starting gear", world, problems) if gear else []
     for h in world.heroes + world.partners:
         h.gear = _gear_line(h.gear[0], f"heroes.md, {h.name}'s Gear", world, problems) if h.gear else []
@@ -869,6 +898,9 @@ model: tough, resists viruses", makes each partner of that species that model: a
 model, while a hero of that species keeps its own name. A ready-made partner can name its model in place of the
 species.)
 
+(A "## Swaps" section in gear.md, with lines like "- Shortbow = Handgun", "- Arrows = 30 Bullets" and "- Quiver
+= nothing", gives new heroes something else in place of their class's or background's starting gear.)
+
 (Add a line like "Starting gear: Lantern, 2 Torches" and every new hero here, and their partner, starts with it
 on top of their class's gear. A ready-made hero in heroes.md can have their own line too, like "Gear: Handgun,
 30 Bullets".)
@@ -936,7 +968,11 @@ def make_hero(hero: Hero, name: str | None = None, level: int = 3, who: int = 0,
     ch = build_character(name or picked_name, hero.species, cls, dict(hero.class_abilities.get(cls) or hero.abilities),
                          level=level, background=hero.background, lineage=hero.lineage, background_gear=False,
                          buy=[("potion of healing", 50)], who="partner" if hero.partner else "hero")
+    from .data.equipment import WEAPONS
+    had = [item for item, _ in hero.gear if item in WEAPONS and ch.find_item(item)]  # (a swap gave them one)
     for item, qty in hero.gear:  # (their own, from heroes.md)
+        if item in had or any(WEAPONS[w].get("ammo") == item for w in had):
+            continue
         ch.add_item(item, qty)
     ch.pronouns = pronouns
     ch.is_partner = hero.partner
@@ -983,6 +1019,10 @@ def gm_text(state: GameState) -> str:
         lines += ["", ("Partners here are models, each a D&D species (a hero is only ever the species' own name): the "
                        "D&D species, then the model, which plays exactly like it:")]
         lines += [f"- {sp} = {name}" + (f" ({note})" if note else "") for sp, (name, note) in models.items()]
+    swaps = w.get("swaps", {})
+    if swaps:
+        lines += ["", "New heroes here start with these in place of D&D's starting gear: " + "; ".join(
+            f"{old} becomes {new or 'nothing'}" for old, (new, _) in swaps.items()) + "."]
     trained = w.get("partner_backgrounds", {})
     if trained:
         lines += ["", ("A partner's background has its own name here (what it was made for: a program never had a "

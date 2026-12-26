@@ -1156,6 +1156,15 @@ def origin_feat(background: str, who: str = "hero") -> str:
         else feat
 
 
+def swapped(item: str, qty: int = 1) -> tuple[str, int]:
+    """What a new hero gets in place of this starting gear here (gear.md's Swaps): ("", 0) for nothing."""
+    swap = ((naming.current() or {}).get("swaps") or {}).get(item)
+    if not swap:
+        return item, qty
+    new, n = swap
+    return (new, n or qty) if new else ("", 0)
+
+
 def build_character(name: str, species: str, cls: str, abilities: dict[str, int], level: int = 1,
                     background: str = "soldier", background_bonus: dict[str, int] | None = None,
                     lineage: str | None = None, skills: list[str] | None = None,
@@ -1235,16 +1244,20 @@ def build_character(name: str, species: str, cls: str, abilities: dict[str, int]
             spells += [s for s in grant["cantrips"] + [grant["spell"]] if s not in spells]
 
     kit = data["kit"]
+    weapon = swapped(kit["weapon"])[0] or kit["weapon"]
+    from .data.equipment import WEAPONS
+    trained = [swapped(w)[0] for w in masteries or data.get("default_masteries", [])]
+    trained = [w for w in dict.fromkeys(trained) if WEAPONS.get(w, {}).get("mastery")]
     ch = Character(
         name=" ".join(name.split())[:rules.NAME_MAX].strip() or "Hero", species=O.species_key(species), cls=cls,
         level=level, abilities=scores,
         hp=hp, hp_max=hp, xp=rules.XP_THRESHOLDS[level - 1], hit_dice=level,
         skill_profs=skill_list, save_profs=list(data["saves"]), weapon_profs=weapons,
-        armor=kit["armor"], shield=kit["shield"], weapon=kit["weapon"],
+        armor=kit["armor"], shield=kit["shield"], weapon=weapon,
         copper=kit["gold"] * 100, spells=spells,
         lineage=lineage, background=background, subclass=data.get("subclass") if level >= 3 else None,
         feats=feats, expertise=list(expertise if expertise is not None else data.get("expertise", [])),
-        masteries=list(masteries or data.get("default_masteries", []))[:C.mastery_count(cls, level)],
+        masteries=trained[:C.mastery_count(cls, level)],
         metamagic=list(C.METAMAGIC)[:C._by_level(C.METAMAGIC_COUNT, level, 0)] if cls == "sorcerer" else [],
         invocations=[i for i, (need, _) in C.INVOCATIONS.items() if need <= level][
             :C._by_level(C.INVOCATION_COUNT, level, 0)] if cls == "warlock" else [],
@@ -1255,11 +1268,11 @@ def build_character(name: str, species: str, cls: str, abilities: dict[str, int]
         ch.add_item(kit["armor"])
     if kit["shield"]:
         ch.add_item("shield")
-    for item, qty in kit["items"]:
-        ch.add_item(item, qty)
-    if background_gear:
-        for item, qty in bg["kit"]:
+    for item, qty in kit["items"] + (bg["kit"] if background_gear else []):
+        item, qty = swapped(item, qty)
+        if item:
             ch.add_item(item, qty)
+    if background_gear:
         ch.copper += bg["gold"] * 100
     else:
         ch.copper += 50 * 100  # the background's 50 GP option

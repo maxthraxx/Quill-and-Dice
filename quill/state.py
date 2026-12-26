@@ -258,6 +258,9 @@ def _world(saved) -> dict:
     trained = saved.get("partner_backgrounds") if isinstance(saved.get("partner_backgrounds"), dict) else {}
     w["partner_backgrounds"] = {k: [str(v[0])[:40], str(v[1])[:200]] for k, v in trained.items()
                                 if isinstance(k, str) and isinstance(v, list) and len(v) == 2}
+    swaps = saved.get("swaps") if isinstance(saved.get("swaps"), dict) else {}
+    w["swaps"] = {k: [str(v[0])[:60], max(0, min(100, int(v[1])))] for k, v in swaps.items()
+                  if isinstance(k, str) and isinstance(v, list) and len(v) == 2 and isinstance(v[1], int)}
     w["hacking"] = saved.get("hacking") is True
     w["guns"] = saved.get("guns") is True
     w["hackers"] = [h for h in saved.get("hackers") or [] if isinstance(h, str)] if isinstance(
