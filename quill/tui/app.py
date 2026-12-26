@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import random
 import re
 import signal
 import sys
@@ -1070,7 +1071,7 @@ class DungeonApp(App):
             if not chosen:
                 self._pick_hero(first, next(n for n, p in enumerate(creation.pages(list(PREMADES))) if cls in p))
                 return
-            state = GameState(premade(cls, chosen), location=START_LOCATION)
+            state = GameState(premade(cls, chosen), location=start_location())
             if state.save_path().exists():
                 self.notify(f"There's already a saved game for {chosen}. Use /load to continue it, or pick "
                             "another name.", severity="warning", timeout=8)
@@ -1097,7 +1098,7 @@ class DungeonApp(App):
         if ch is None:
             self.call_from_thread(self._pick_hero, first)  # backed out: to the list of heroes
             return
-        self.call_from_thread(self._begin, GameState(ch, location=START_LOCATION))
+        self.call_from_thread(self._begin, GameState(ch, location=start_location()))
 
     def _ask_new_name(self, default: str) -> str | None:
         """Ask for a name no saved game uses yet."""
@@ -2011,6 +2012,16 @@ class DungeonApp(App):
 
 
 START_LOCATION = "The road to Millbrook"
+START_PLACES = (  # (a random adventure starts in one of these, not on a road: the GM's own story grows from it)
+    "A ferry crossing a wide river", "A market town on fair day", "A lighthouse on a stormy coast",
+    "A mountain monastery", "A border fort in the hills", "A crowded city dock", "A village at harvest time",
+    "A travelling circus camp", "A fishing island", "A walled city's lower quarter", "A hilltop shrine",
+    "A marsh village on stilts", "A desert oasis town", "A lord's manor on a feast day", "A riverside mill town")
+
+
+def start_location() -> str:
+    """Where a new hero starts a random adventure, until the GM says."""
+    return random.choice(START_PLACES)
 
 
 def unexpected(e: Exception) -> str:
