@@ -373,6 +373,7 @@ def test_treasure_has_the_worlds_names_and_words():
     assert naming.shown("mace of disruption") == "Disruptor baton" and naming.shown("mace") == "Heavy baton"
     assert naming.gone("gear", "bag of beans") and naming.real("disruptor baton", "gear") == "mace of disruption"
     assert I.describe("stone of good luck").startswith("A polished keyring")  # (what /attune says)
+    assert I.describe("ioun stone (protection)").startswith("+1 AC")  # (each kind still says what it does)
     assert naming.in_text("You drink the Potion of Speed.") == "You take the Speed shot."
 
 

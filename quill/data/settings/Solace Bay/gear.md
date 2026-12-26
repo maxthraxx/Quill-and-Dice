@@ -24,8 +24,7 @@
 - Light Hammer = Claw hammer
 - Light Crossbow = Crossbow
 - Hand Crossbow = Dart pistol
-- Heavy Crossbow = Harpoon gun
-- Bolts = Crossbow bolts
+- Heavy Crossbow = Bolt gun
 - Sling = Slingshot
 - Sling Bullets = Steel balls
 - Battleaxe = Wood axe
@@ -308,7 +307,6 @@ What the player reads for each, in place of the D&D wording. Only the words chan
 - Glider suit: Advantage on Stealth. In dim light or darkness, spread its wings to glide 40 feet a turn (/use it; again to land), and once a day turn into a bat-shaped drone (/run polymorph from cloak of the bat). Needs attuning (/attune).
 - Meal tab: Dissolves on your tongue: as filling as a day of ration bars.
 - Bump key: Knock it into a lock to run Unlock, with a sharp click. It snaps after 10 uses.
-- Orbit drone: A tiny drone that circles your head. Each kind does something different. Needs attuning (/attune).
 - UV lantern: Switched on, it runs 6 hours on a charge and lights 30 feet brightly; invisible creatures and things in that light can be seen.
 - Rat whistle: Rats won't attack you unless you threaten them. Blow the whistle (/use it 1 to 3, your action) to call that many Rat Swarms, if there are rats near (the GM says): each makes a DC 15 Wisdom save or is swayed, fighting for you while you keep whistling (in a fight, /use it play: your action each turn, or the rats scatter). 3 charges, 1d3 back each dawn. Needs attuning (/attune).
 - Haunting speaker: Play it (/use it, your action, a charge): enemies within 30 feet make a DC 15 Wisdom save or are frightened for a minute (saving again after each of their turns). 3 charges, 1d3 back each dawn.

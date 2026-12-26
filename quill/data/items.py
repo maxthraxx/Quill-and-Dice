@@ -1361,10 +1361,12 @@ def describe(name: str) -> str | None:
     if not found:
         return None
     key, choice = found
-    own = naming.description("gear", name) or naming.description("gear", key)  # (a setting's own words for it)
+    data = ITEMS[key]
+    own = naming.description("gear", name)  # (a setting's own words for it, but not over what each kind does)
+    if own or not (choice and data.get("kind_desc")):
+        own = own or naming.description("gear", key)
     if own:
         return own
-    data = ITEMS[key]
     who = f" by a {attuners(key)}" if isinstance(data.get("attune"), (str, list)) else ""
     text = data["desc"]
     if key == "wand of the war mage" and choice:
