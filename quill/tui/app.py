@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import random
 import re
 import signal
 import sys
@@ -2275,12 +2276,17 @@ class DungeonApp(App):
 
 
 START_LOCATION = "The road to Millbrook"
+START_PLACES = (  # (a random adventure starts in one of these, not on a road: the GM's own story grows from it)
+    "A ferry crossing a wide river", "A market town on fair day", "A lighthouse on a stormy coast",
+    "A mountain monastery", "A border fort in the hills", "A crowded city dock", "A village at harvest time",
+    "A travelling circus camp", "A fishing island", "A walled city's lower quarter", "A hilltop shrine",
+    "A marsh village on stilts", "A desert oasis town", "A lord's manor on a feast day", "A riverside mill town")
 
 
 def start_location() -> str:
-    """Where a new hero starts, until the GM says: in a setting, its name ("Solace Bay"), not Millbrook."""
+    """Where a new hero starts a random adventure, until the GM says: in a setting, its name ("Solace Bay")."""
     world = naming.current()
-    return world["title"] if world and world.get("title") else START_LOCATION
+    return world["title"] if world and world.get("title") else random.choice(START_PLACES)
 
 
 def unexpected(e: Exception) -> str:

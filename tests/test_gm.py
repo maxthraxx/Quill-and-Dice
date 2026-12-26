@@ -155,6 +155,14 @@ def test_system_prompt_forbids_tailoring_dcs_to_the_bonus():
     assert "Never raise or lower a DC because of the character's bonus" in SYSTEM_PROMPT
 
 
+def test_the_gm_makes_up_its_own_adventure_and_it_doesnt_start_on_the_road():
+    from quill.gm import SYSTEM_PROMPT
+    from quill.tui import app
+    assert "Never run or retell a published adventure, above all Lost Mine of Phandelver" in SYSTEM_PROMPT
+    places = {app.start_location() for _ in range(200)}
+    assert len(places) > 5 and not any("road" in p.lower() or "mine" in p.lower() for p in places)
+
+
 def test_mechanics_are_sent_in_one_block():
     state, client, gm = make([reply("Ouch.")])
     gm.turn(None, ["PC attacks Goblin: hit", "Goblin takes 7 piercing"])

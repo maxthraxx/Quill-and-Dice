@@ -211,6 +211,9 @@ Style:
 often with "What do you do?"
 - No markdown headers or bullet lists; plain prose. You may use *italics* for emphasis or speech.
 - Keep it a fun heroic fantasy adventure. If the player dies, narrate it with dignity.
+- Make the adventure your own. Never run or retell a published adventure, above all Lost Mine of Phandelver \
+(the D&D Starter Set's): not its opening (an overturned wagon, an ambush on the road), its town, its people or \
+its plot. A written story in <story> is the player's choice: follow that one.
 """
 
 LANGUAGE = """\
@@ -261,9 +264,9 @@ def system_prompt() -> str:
     return SYSTEM_PROMPT + LANGUAGE.format(where=where) + "\n"
 
 
-OPENING = ("Begin a new adventure. Set the opening scene in two short paragraphs, near the character's "
-           "starting location, and give them a hook. Use set_scene for the location and update_quest for "
-           "the first quest.")
+OPENING = ("Begin a new adventure of your own. Set the opening scene in two short paragraphs, at the character's "
+           "starting location, and give them a hook that grows out of that place. Use set_scene for the "
+           "location and update_quest for the first quest.")
 
 RESUME = ("We're continuing an adventure that's already under way; the story so far is in <recap>. "
           "Don't restart it or retell it. In two short paragraphs, pick up exactly where the player left off "
