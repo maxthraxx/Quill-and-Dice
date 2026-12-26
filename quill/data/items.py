@@ -1259,7 +1259,8 @@ def armor_of(name: str) -> tuple[str, int] | None:
     if key in ("mithral armor", "adamantine armor"):
         return _base(n.split(" ", 1)[1]), 0
     if key == "armor of resistance":
-        return _base(_RESISTANCE_ARMOR.fullmatch(n).group(1)), 0
+        m = _RESISTANCE_ARMOR.fullmatch(n)  # (just "armor of resistance", with no armor named: none yet)
+        return (_base(m.group(1)) if m else None), 0
     if key == "armor of vulnerability":
         m = _VULNERABLE_ARMOR.fullmatch(n)
         return (_base(m.group(1)) if m else None), 0
@@ -1360,6 +1361,9 @@ def describe(name: str) -> str | None:
     if not found:
         return None
     key, choice = found
+    own = naming.description("gear", name) or naming.description("gear", key)  # (a setting's own words for it)
+    if own:
+        return own
     data = ITEMS[key]
     who = f" by a {attuners(key)}" if isinstance(data.get("attune"), (str, list)) else ""
     text = data["desc"]
@@ -1572,6 +1576,9 @@ def describe_potion(name: str) -> str | None:
     if not found:
         return None
     key, choice = found
+    own = naming.description("gear", name) or naming.description("gear", key)
+    if own:
+        return own
     data = POTIONS[key]
     if choice and data.get("kind_desc"):
         return data["kind_desc"].format(choice=choice, score=GIANT_POTIONS.get(choice, ("",))[0])

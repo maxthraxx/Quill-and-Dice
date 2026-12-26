@@ -53,7 +53,7 @@ _HERO_SECTIONS = {"classes": "class", "class": "class", "species": "species", "b
 KIND_WORDS = {"class": "class", "species": "species", "background": "background", "gear": "item",
               "spell": "spell", "monster": "monster", "subclass": "subclass", "skill": "skill", "feature": "feature"}
 DESCRIBED = {"heroes.md": "feature", "gear.md": "gear", "spells.md": "spell"}  # (each file's "## Descriptions")
-DESCRIPTION_MAX = 600
+DESCRIPTION_MAX = 1000
 DESCRIPTIONS_MAX = 400
 QUESTION_MAX = 120  # (a setting's background question)
 SECTION_KIND = {"heroes.md": None, "gear.md": "gear", "spells.md": "spell", "monsters.md": "monster"}
@@ -220,6 +220,9 @@ def _species(name: str) -> tuple[str, str | None] | None:
 
 def _gear(name: str) -> tuple[str, list[str]] | None:
     """The D&D name of a piece of gear (and other spellings shown the same), or None if the game doesn't know it."""
+    own = I.find(name)
+    if own and own[0] == name and not own[1]:  # (a magic item by its own name: the Mace of Disruption, not a mace)
+        return name, []
     base, bonus = E.split_magic(name)
     if bonus == 0 and base in E.WEAPONS:
         return base, []

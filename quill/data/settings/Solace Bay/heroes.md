@@ -185,7 +185,7 @@ What the player reads for a power, in place of the D&D wording. Only the words c
 - Draconic Resilience, Draconic Spells: 1 more HP per Glitch level, and AC 10 + DEX + CHA without armor. Some programs that match your code are always prepared.
 - Elemental Affinity: Resistance to your code's damage type, and CHA added to the damage of your programs of that type.
 - Dragon Wings: Once per long rest, a bonus action to fire up hover jets and fly (60 feet) for an hour.
-- Dragon Companion: Guardian Drone is always ready to call, and once per long rest you can run it without a slot.
+- Dragon Companion: Summon War Drone is always prepared, and once per long rest you can run it without a slot.
 - Eldritch Invocations: Exploits your patron taught you. Yours are under Exploits below.
 - Contact Patron: Once per long rest, open a line to your patron on the dark web and ask it questions, without a slot.
 - Dark One's Blessing, Fiend Spells: When you drop an enemy to 0 HP, gain temporary HP (CHA + Jailbroken level). Some of your patron's programs are always prepared.

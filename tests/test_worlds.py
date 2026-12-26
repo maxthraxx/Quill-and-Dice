@@ -362,6 +362,20 @@ def test_a_setting_describes_things_its_own_way_and_renames_features():
     assert GameState.load(s.save_path()).world["descriptions"] == w.descriptions
 
 
+def test_treasure_has_the_worlds_names_and_words():
+    from quill.data import equipment as E
+    from quill.data import items as I
+    assert E.describe("armor of resistance") == ""  # (no armour named yet: nothing, not a crash)
+    w, problems = worlds.read(SOLACE)  # (the Mace of Disruption is its own item, not a second name for a mace)
+    assert not problems
+    s = GameState(premade(), location="Test")
+    worlds.begin(s, w)
+    assert naming.shown("mace of disruption") == "Disruptor baton" and naming.shown("mace") == "Heavy baton"
+    assert naming.gone("gear", "bag of beans") and naming.real("disruptor baton", "gear") == "mace of disruption"
+    assert I.describe("stone of good luck").startswith("A polished keyring")  # (what /attune says)
+    assert naming.in_text("You drink the Potion of Speed.") == "You take the Speed shot."
+
+
 def test_a_description_must_name_something_the_game_has(tmp_path):
     folder = tmp_path / "Odd"
     shutil.copytree(MARCHES, folder)

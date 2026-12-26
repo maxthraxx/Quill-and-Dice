@@ -20,6 +20,25 @@
 - Shortsword = Combat knife
 - Spear = Sharpened pipe
 - Sickle = Box cutter
+- Greatclub = Baseball bat
+- Light Hammer = Claw hammer
+- Light Crossbow = Crossbow
+- Hand Crossbow = Dart pistol
+- Heavy Crossbow = Harpoon gun
+- Bolts = Crossbow bolts
+- Sling = Slingshot
+- Sling Bullets = Steel balls
+- Battleaxe = Wood axe
+- Glaive = Pole blade
+- Halberd = Pole axe
+- Pike = Pole spear
+- Maul = Sledgehammer
+- Morningstar = Spiked bat
+- Rapier = Sword cane
+- Trident = Fishing spear
+- Warhammer = Club hammer
+- War Pick = Pickaxe
+- Musket = Bolt-action rifle
 
 ## Armour
 - Leather Armor = Armoured jacket
@@ -59,6 +78,186 @@
 - Pouch = Belt bag
 - Traveler's Clothes = Street clothes
 
+## Treasure
+Rare finds: Everkind prototypes, black-market tech and the odd thing nobody can explain.
+- Elixir of Health = Health shot
+- Oil of Sharpness = Edge coating
+- Oil of Slipperiness = Slick spray
+- Potion of Animal Friendship = Animal calm spray
+- Potion of Clairvoyance = Remote view file
+- Potion of Climbing = Grip patch
+- Potion of Giant Strength = Strength booster
+- Potion of Heroism = Courage patch
+- Potion of Invisibility = Camo spray
+- Potion of Invulnerability = Armour gel
+- Potion of Mind Reading = Mind-read file
+- Potion of Poison = Poison vial
+- Potion of Resistance = Resist patch
+- Potion of Speed = Speed shot
+- Potion of Vitality = Vitality shot
+- Potion of Water Breathing = Gill capsule
+- Adamantine Armor = Ceramic armour
+- Ammunition of Slaying = Smart rounds
+- Amulet of Health = Health monitor
+- Amulet of Proof against Detection and Location = Signal blocker
+- Animated Shield = Drone shield
+- Armor of Invulnerability = Exo-armour
+- Armor of Resistance = Resistant armour
+- Armor of Vulnerability = Faulty armour
+- Arrow-Catching Shield = Ballistic shield
+- Bead of Force = Force grenade
+- Bead of Nourishment = Meal tab
+- Belt of Giant Strength = Power belt
+- Berserker Axe = Rage axe
+- Boots of Elvenkind = Silent shoes
+- Boots of Levitation = Hover boots
+- Boots of Speed = Speed boots
+- Boots of Striding and Springing = Spring boots
+- Boots of the Winterlands = Snow boots
+- Bracers of Archery = Aim bracers
+- Bracers of Defense = Defence bracers
+- Brooch of Shielding = Shield pin
+- Cape of the Mountebank = Smoke cape
+- Chime of Opening = Bump key
+- Circlet of Blasting = Laser headband
+- Cloak of Arachnida = Spider suit
+- Cloak of Displacement = Displacer coat
+- Cloak of Elvenkind = Camo cloak
+- Cloak of Invisibility = Optical camo cloak
+- Cloak of Protection = Protective coat
+- Cloak of the Bat = Glider suit
+- Cloak of the Manta Ray = Dive suit
+- Crystal Ball = Surveillance screen
+- Crystal Ball of Mind Reading = Mind-reading screen
+- Crystal Ball of Telepathy = Telepathy screen
+- Crystal Ball of True Seeing = True-sight screen
+- Cube of Force = Force cube
+- Dagger of Venom = Venom knife
+- Dancing Sword = Drone sword
+- Decanter of Endless Water = Endless water bottle
+- Deck of Illusions = Hologram deck
+- Dimensional Shackles = Lock cuffs
+- Dust of Disappearance = Vanishing powder
+- Dust of Dryness = Drying powder
+- Dust of Sneezing and Choking = Sneezing powder
+- Dwarven Plate = Heavy plate
+- Dwarven Thrower = Return hammer
+- Efficient Quiver = Smart quiver
+- Elven Chain = Light chain vest
+- Eversmoking Bottle = Smoke canister
+- Eyes of Charming = Charm lenses
+- Eyes of Minute Seeing = Zoom lenses
+- Eyes of the Eagle = Eagle-eye lenses
+- Flame Tongue = Flame blade
+- Frost Brand = Frost blade
+- Gauntlets of Ogre Power = Power gauntlets
+- Gem of Brightness = Strobe torch
+- Gem of Seeing = True-sight lens
+- Glamoured Studded Leather = Smart-fabric vest
+- Gloves of Missile Snaring = Catcher's gloves
+- Gloves of Swimming and Climbing = Grip gloves
+- Gloves of Thievery = Pickpocket gloves
+- Goggles of Night = Night-vision goggles
+- Hammer of Thunderbolts = Thunder hammer
+- Handy Haversack = Handy backpack
+- Hat of Disguise = Disguise cap
+- Hat of Many Spells = Many-program cap
+- Headband of Intellect = Smart headband
+- Helm of Comprehending Languages = Translator helmet
+- Helm of Telepathy = Telepathy helmet
+- Helm of Teleportation = Teleport helmet
+- Horn of Blasting = Air horn
+- Instant Fortress = Instant bunker
+- Ioun Stone = Orbit drone
+- Iron Bands = Bola launcher
+- Javelin of Lightning = Shock spear
+- Lantern of Revealing = UV lantern
+- Luck Blade = Lucky blade
+- Mace of Disruption = Disruptor baton
+- Mace of Smiting = Smashing baton
+- Mace of Terror = Terror baton
+- Mantle of Spell Resistance = Firewall coat
+- Manual of Bodily Health = Fitness program
+- Manual of Gainful Exercise = Strength program
+- Manual of Quickness of Action = Agility program
+- Manual of Golems = Robot manual
+- Tome of Clear Thought = Study program
+- Tome of Leadership and Influence = Leadership course
+- Tome of Understanding = Mindfulness course
+- Marvelous Pigments = Reality paint
+- Medallion of Thoughts = Mind-read pendant
+- Mithral Armor = Titanium armour
+- Necklace of Adaptation = Rebreather
+- Necklace of Fireballs = Grenade belt
+- Necklace of Prayer Beads = Program beads
+- Nine Lives Stealer = Life stealer
+- Oathbow = Vendetta bow
+- Pearl of Power = Power cell
+- Periapt of Health = Health chip
+- Periapt of Proof against Poison = Antitoxin chip
+- Periapt of Wound Closure = Wound chip
+- Pipes of Haunting = Haunting speaker
+- Pipes of the Sewers = Rat whistle
+- Quarterstaff of the Acrobat = Acrobat's pole
+- Ring of Animal Influence = Animal whisperer ring
+- Ring of Shooting Stars = Laser ring
+- Ring of the Ram = Battering ring
+- Robe of Eyes = Camera coat
+- Robe of Scintillating Colors = Strobe coat
+- Robe of the Archmagi = Master hacker's coat
+- Robe of Useful Items = Coat of useful items
+- Rod of Absorption = Absorber rod
+- Rod of Alertness = Sentry rod
+- Rod of Lordly Might = Multi-tool rod
+- Rod of Resurrection = Revival rod
+- Rod of Rulership = Command rod
+- Rope of Climbing = Climbing rope
+- Rope of Entanglement = Grapple line
+- Scarab of Protection = Protection chip
+- Scimitar of Speed = Speed machete
+- Sending Stones = Paired handsets
+- Sentinel Shield = Sensor shield
+- Shield of Missile Attraction = Magnet shield
+- Shield of the Cavalier = Riot leader's shield
+- Slippers of Spider Climbing = Gecko shoes
+- Sovereign Glue = Superglue
+- Spellguard Shield = Firewall shield
+- Staff of Charming = Charm rod
+- Staff of Fire = Flame rod
+- Staff of Frost = Frost rod
+- Staff of Healing = Healing rod
+- Staff of Power = Power staff
+- Staff of Striking = Striking staff
+- Staff of Swarming Insects = Bug swarm rod
+- Staff of the Magi = Master staff
+- Staff of the Python = Snake staff
+- Staff of the Woodlands = Garden staff
+- Staff of Thunder and Lightning = Storm staff
+- Staff of Withering = Withering staff
+- Stone of Good Luck = Lucky charm
+- Sun Blade = Light blade
+- Sword of Life Stealing = Life-drain blade
+- Sword of Sharpness = Razor blade
+- Sword of Wounding = Wounding blade
+- Thunderous Greatclub = Thunder club
+- Vorpal Sword = Vorpal blade
+- Wand of Binding = Binding emitter
+- Wand of Enemy Detection = Enemy scanner
+- Wand of Fear = Fear emitter
+- Wand of Fireballs = Firebomb launcher
+- Wand of Lightning Bolts = Surge emitter
+- Wand of Magic Detection = Signal scanner
+- Wand of Magic Missiles = Seeker launcher
+- Wand of Paralysis = Stun ray
+- Wand of Polymorph = Morph ray
+- Wand of Secrets = Secrets scanner
+- Wand of the War Mage = Targeting wand
+- Wand of Web = Foam launcher
+- Wand of Wonder = Glitchy wand
+- Weapon of Warning = Alert weapon
+- Winged Boots = Jet boots
+- Wings of Flying = Wingsuit
+
 ## Swaps
 New heroes and DigiDaemons start with these in place of D&D's starting gear.
 - Shortbow = Handgun
@@ -68,6 +267,17 @@ New heroes and DigiDaemons start with these in place of D&D's starting gear.
 
 ## Not in this world
 - Bag of Holding, Carpet of Flying, Broom of Flying
+- Oil of Etherealness, Philter of Love, Potion of Diminution, Potion of Flying, Potion of Gaseous Form,
+  Potion of Growth, Potion of Longevity
+- Amulet of the Planes, Apparatus of the Crab, Bag of Beans, Bag of Devouring, Bag of Tricks, Belt of Dwarvenkind
+- Bowl of Commanding Water Elementals, Brazier of Commanding Fire Elementals, Censer of Controlling Air Elementals
+- Stone of Controlling Earth Elementals, Candle of Invocation, Cubic Gate, Demon Armor, Dragon Orb
+- Dragon Scale Mail, Dragon Slayer, Efreeti Bottle, Elemental Gem, Feather Token, Figurine of Wondrous Power
+- Giant Slayer, Helm of Brilliance, Holy Avenger, Horn of Valhalla, Horseshoes of a Zephyr, Horseshoes of Speed
+- Iron Flask, Mirror of Life Trapping, Mysterious Deck, Plate Armor of Etherealness, Ring of Djinni Summoning
+- Ring of Elemental Command, Ring of Three Wishes, Robe of Stars, Rod of Security, Sphere of Annihilation
+- Talisman of the Sphere, Talisman of Pure Good, Talisman of Ultimate Evil, Trident of Fish Command
+- Well of Many Worlds
 
 ## Descriptions
 What the player reads for each, in place of the D&D wording. Only the words change: the rules stay the same.
@@ -95,3 +305,65 @@ What the player reads for each, in place of the D&D wording. Only the words chan
 - Mirror: A small steel mirror: look around corners, or flash a signal
 - Ration bars: A day's food each; eat one a day
 - Deck of cards: Cards or dice: for gambling and passing the time
+- Glider suit: Advantage on Stealth. In dim light or darkness, spread its wings to glide 40 feet a turn (/use it; again to land), and once a day turn into a bat-shaped drone (/run polymorph from cloak of the bat). Needs attuning (/attune).
+- Meal tab: Dissolves on your tongue: as filling as a day of ration bars.
+- Bump key: Knock it into a lock to run Unlock, with a sharp click. It snaps after 10 uses.
+- Orbit drone: A tiny drone that circles your head. Each kind does something different. Needs attuning (/attune).
+- UV lantern: Switched on, it runs 6 hours on a charge and lights 30 feet brightly; invisible creatures and things in that light can be seen.
+- Rat whistle: Rats won't attack you unless you threaten them. Blow the whistle (/use it 1 to 3, your action) to call that many Rat Swarms, if there are rats near (the GM says): each makes a DC 15 Wisdom save or is swayed, fighting for you while you keep whistling (in a fight, /use it play: your action each turn, or the rats scatter). 3 charges, 1d3 back each dawn. Needs attuning (/attune).
+- Haunting speaker: Play it (/use it, your action, a charge): enemies within 30 feet make a DC 15 Wisdom save or are frightened for a minute (saving again after each of their turns). 3 charges, 1d3 back each dawn.
+- Strobe torch: 50 charges. Light (/use it light, free); a beam (/use it beam at <target>, 1 charge): DC 15 Constitution save or blinded for a minute (saving again after each of its turns); a flare (/use it flare at <target>, 5 charges) does the same to every creature in a 30-foot cone at it, allies too. Then it's a plain torch worth 50 credits.
+- True-sight lens: Spend a charge (/use it, your action): for 10 minutes, looking through it you see what's really there (Truesight, 120 feet): invisible things, holograms, disguises. 3 charges, 1d3 back each dawn. Needs attuning (/attune).
+- Paired handsets: A pair: once a day, run Sending to whoever holds the other handset.
+- Lucky charm: A polished keyring: +1 to your ability checks and saving throws while you carry it. Needs attuning (/attune).
+- Protection chip: +1 AC and Advantage on saves against programs. It can turn 12 failed saves against draining code or the undead into successes (tell the GM), then burns out. Needs attuning (/attune).
+- Program beads: 1d4 + 2 beads of code, each holding a program you run as a bonus action (/use it <program>), once a day each: Overwatch, Patch Up (level 2), Greater Restoration, Flashbang Strike, Guardian of Faith or Wind Walk. /use it to see its beads. Needs attuning by a Medic, Wildcode or Sentinel (/attune).
+- Camera coat: Cameras all round: Advantage on Perception by sight, and darkvision and truesight 120 feet. A Light or Daylight program on it blinds you for a while. Needs attuning (/attune).
+- Coat of useful items: Covered in patches. Wearing it, pull one off (/use it <patch>, your action) and it becomes real: two each of a lit lantern, knife, mirror, pole, rope and sack, plus 4d4 random ones (credits, gems, a ladder, a horse, repair files, a door, a pit...). /use it to see what's left.
+- Reality paint: 1d4 pots of paint. Paint things inside a 20-foot cube for 10 minutes (concentrating) and they become real: a door, a pit, a tree... No object worth over 25 credits, 500 credits in all per pot; painted fire or lightning does no harm.
+- Instant bunker: Set the cube down and say the word: it grows into a 20-foot armoured tower, 30 feet high, with gun slits, two floors and a door that opens only for you (a bonus action). Its walls have AC 20 and 100 HP, and shrug off all but siege weapons. Say the word again (empty) and it shrinks back. Needs attuning (/attune).
+- Force grenade: Throw it (/use it, your action): each creature in a 10-foot sphere makes a DC 15 Dexterity save or takes 5d4 force damage and is trapped in a ball of force for a minute, where nothing gets in or out. One use (they're found 1d4 + 4 together).
+- Grenade belt: 1d6 + 3 grenades. Throw one (/use it, your action): a Firebomb, DC 15. Throw more at once for 1d6 more damage each, up to 5 (/use grenade belt level 7).
+- Vanishing powder: Throw it in the air (/use it, your action): you and everyone within 10 feet turn invisible for 2d4 minutes, each until they attack, deal damage or run a program. One use.
+- Smoke canister: Open it and thick smoke billows out, 60 feet around and growing to 120 over the minutes; nothing in it can be seen. Close it and the cloud thins away in 10 minutes.
+- Bola launcher: Fire it (/use it at <target>, your action, once a day): a ranged attack (your Dexterity and proficiency); on a hit, steel cables hold a Huge or smaller creature restrained until you release it (/use it again, a bonus action) or it breaks them (DC 20 Strength).
+- Power cell: Once a day, get back a spent program slot of level 3 or lower (/use it, your action). Needs attuning by a programmer (/attune).
+- Smoke cape: Once a day, runs Dimension Door, leaving a puff of smoke behind.
+- Light blade: A blade of hard light: +2, finesse, radiant damage, and 1d8 more to undead. Training with combat blades or combat knives covers it. It lights up 15 feet around like daylight. Needs attuning (/attune).
+- Drone sword: Toss it in the air (/use it, a bonus action) and its rotors fly it at an enemy on its own, with your attack roll: one attack each bonus action, four in all, then it comes back to your hand. Needs attuning (/attune).
+- Garden staff: A +2 steel pipe, and +2 to your program attacks while you hold it. 6 charges for its Wildcode programs (Armour Plating 2, Wall of Thorns 6...), and it can become a great tree (1 charge: tell the GM). Regains 1d6 a day. Needs attuning by a Wildcode (/attune).
+- Bug swarm rod: 10 charges: Giant Insect (4) or Insect Plague (5), with your program save DC. It can also fill the air around you with harmless bugs for 10 minutes (1 charge: tell the GM). Regains 1d6 + 4 a day. Needs attuning by a Hype, Medic, Wildcode, Glitch, Jailbroken or Hacker (/attune).
+- Fitness program: Train with it for 48 hours over 6 days and your Constitution goes up 2 for good (up to 30). Then its licence runs out for a century.
+- Strength program: Train with it for 48 hours over 6 days and your Strength goes up 2 for good (up to 30). Then its licence runs out for a century.
+- Agility program: Train with it for 48 hours over 6 days and your Dexterity goes up 2 for good (up to 30). Then its licence runs out for a century.
+- Study program: Study it for 48 hours over 6 days and your Intelligence goes up 2 for good (up to 30). Then its licence runs out for a century.
+- Leadership course: Study it for 48 hours over 6 days and your Charisma goes up 2 for good (up to 30). Then its licence runs out for a century.
+- Mindfulness course: Study it for 48 hours over 6 days and your Wisdom goes up 2 for good (up to 30). Then its licence runs out for a century.
+- Robot manual: How to build a war robot (a golem: /use it, not in a fight): a programmer with two level 5 program slots, weeks of work and a fortune in parts. Anyone else who reads it takes 6d6 psychic damage.
+- Return hammer: +3. You can throw it (20/60 feet) and it flies back to your hand; a thrown hit does 1d8 more force damage (2d8 to a giant). Only a Security model can attune to it. Needs attuning (/attune).
+- Many-program cap: Try a Hacker program you don't know (/use it <program> level <N> at <target>): you spend the slot and make an Intelligence (Tech) check, DC 10 + the program's level. Succeed and you run it (then not again until a short or long rest); fail and something random happens instead. Needs attuning by a Hacker (/attune).
+- Shock spear: Its hits can do lightning damage instead. Once a day, throw it crackling with power (/use it): a DC 13 Dexterity save or 4d6 lightning damage (half on a success), and it's back in your hand.
+- Folding boat: A small plastic box. One word unfolds it into a dinghy, another into a motor launch, and a third folds it back up (no one aboard). Things inside stay inside.
+- Portable hole: A black cloth that unfolds (an action) into a hole 6 feet across and 10 deep, in a pocket of space: things put in stay there when it's folded up again. Someone trapped inside a folded hole can force their way out (DC 10 Strength (Athletics)). Air for an hour. Never put it in a Handy backpack (or that in it): both are destroyed and a rift opens.
+- Smart-fabric vest: +1 light armour: AC 13 + DEX. +1 AC, and it can look like clothes or any armour you like (a bonus action, told by the GM).
+- Light chain vest: +1 medium armour: AC 14 + DEX (up to +2). +1 AC, and anyone can wear it well, trained in that armour or not.
+- Titanium armour: Light, flexible metal: no Disadvantage on Stealth and no Strength needed.
+- Ceramic armour: Armour so hard that a critical hit against you is just a normal hit.
+- Firebomb launcher: 7 charges: Firebomb, DC 15 (1 charge, or up to 3 for a stronger one). Regains 1d6 + 1 a day. Needs attuning by a programmer (/attune).
+- Morph ray: 7 charges: Morph, DC 15. Regains 1d6 + 1 a day. Needs attuning by a programmer (/attune).
+- Foam launcher: 7 charges: Sticky Foam, DC 13. Regains 1d6 + 1 a day. Needs attuning by a programmer (/attune).
+- Flame rod: You resist fire while you hold it. 10 charges: Flamethrower (1), Firebomb (3) or Wall of Fire (4), with your program save DC. Regains 1d6 + 4 a day. Needs attuning by a Wildcode, Glitch, Jailbroken or Hacker (/attune).
+- Revival rod: 5 charges: Heal (1) or Full Revive (5). Regains 1 a day. Needs attuning (/attune).
+- Spider suit: You resist poison, climb walls and ceilings at your speed and walk through sticky foam and webs. Once a day, runs Sticky Foam (DC 13). Needs attuning (/attune).
+- Surveillance screen: Runs Remote Watch (DC 17), at will. Needs attuning (/attune).
+- Signal blocker: Tracking and prediction programs can't target you, and remote cameras can't see you, unless you allow it. Needs attuning (/attune).
+- Night-vision goggles: See in the dark 60 feet (darkvision), or 60 feet further if you can already.
+- Power staff: A +2 steel pipe; while you hold it, +2 to AC, saving throws and program attacks. 20 charges (2d8 + 4 back each dawn), with your program save DC: Seeker Code or Power Drain (1), Levitate (2), Cone of Cold, Firebomb or Power Surge (level 5), Hold Monster or Wall of Force (5), Firewall Bubble (6). The last charge: a d20, and on a 1 it's just a +2 steel pipe; on a 20, 1d8 + 2 come back. Break it (/use it break): a huge blast, 4 force damage per charge to everyone within 30 feet (DC 17 Dexterity for half) and 16 per charge to you, unless you glitch out to another world (50%). Needs attuning by a Glitch, Jailbroken or Hacker (/attune).
+- Master staff: A +2 steel pipe; while you hold it, +2 to program attacks and Advantage on saves against programs. When a program is aimed only at you, your reaction can soak it up (you're asked): it does nothing, and the staff gains its level in charges (past 50, it explodes). 50 charges (4d6 + 2 back each dawn), with your program save DC: free ones (Light, Remote Grab, Detect Signals, Enlarge/Reduce...), Sticky Foam or Fire Drone (2), Delete Program (3), Ice Storm or Wall of Fire (4), Wall Breach or Telekinesis (5), level 7 Firebomb or Power Surge, Elemental Burst or Network Jump (7). The last charge: a d20, and on a 20, 1d12 + 1 come back. Break it (/use it break): 6 force damage per charge to everyone within 30 feet (DC 17 Dexterity for half) and 16 per charge to you, unless you glitch out to another world (50%). Needs attuning by a Glitch, Jailbroken or Hacker (/attune).
+- Glitchy wand: Spend a charge (/use it at <target>, your action) and something random happens: often a program (Firebomb, Slow, Power Surge...), sometimes butterflies, a rhinoceros, or you stunned. 7 charges, 1d6 + 1 back each dawn. Needs attuning (/attune).
+- Mind-reading screen: Run Remote Watch with it (DC 17), as often as you like; through it you can also run Detect Thoughts (DC 17) on creatures within 30 feet of what you're watching. Needs attuning (/attune).
+- Telepathy screen: Run Remote Watch with it (DC 17), as often as you like; speak mind to mind with creatures near what you're watching, and once a day run Suggestion (DC 17) on one of them. Needs attuning (/attune).
+- True-sight screen: Run Remote Watch with it (DC 17), as often as you like, and see through it with Truesight 120 feet: the invisible, holograms, true forms. Needs attuning (/attune).
+- Superglue: 1d6 + 1 ounces of glue that bonds any two things for good (an ounce covers a foot square, sets in a minute). Only Universal Solvent or a wish undoes it.
+- Remote view file: Run it to see or hear through an invisible camera up to a mile away for 10 minutes, as Tap a Camera. (/use it)
+- Courage patch: Stick it on for 10 temporary HP and Overwatch (+1d4 to attacks and saves) for an hour. (/use it)

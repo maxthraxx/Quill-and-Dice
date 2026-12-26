@@ -162,6 +162,127 @@
 - Tongues = Universal Translator
 - Vampiric Touch = Power Leech
 
+## Level 4 and higher programs
+- Animal Shapes = Mass Animal Copy
+- Animate Objects = Animate Gadgets
+- Antilife Shell = Repel Field
+- Antimagic Field = Dead Zone
+- Antipathy/Sympathy = Attract or Repel
+- Arcane Hand = Force Fist
+- Arcane Sword = Hard-light Sword
+- Astral Projection = Full Upload
+- Aura of Life = Life Field
+- Awaken = Awaken AI
+- Banishment = Quarantine
+- Befuddlement = Brain Wipe
+- Black Tentacles = Cable Tentacles
+- Blade Barrier = Blade Drones
+- Blight = Rot Code
+- Charm Monster = Social Override
+- Circle of Death = Death Field
+- Clone = Clone Backup
+- Cloudkill = Toxic Cloud
+- Commune = Ask the Core
+- Commune with Nature = Area Scan
+- Conjure Celestial = Orbital Strike
+- Conjure Elemental = Elemental Burst
+- Conjure Fey = Nightmare Avatar
+- Conjure Minor Elementals = Elemental Swarm
+- Conjure Woodland Beings = Swarm Avatars
+- Contact Other Plane = Dark Web Query
+- Contagion = Super Virus
+- Create Undead = Corpse Army
+- Creation = 3D Print
+- Death Ward = Failsafe
+- Delayed Blast Fireball = Timed Firebomb
+- Demiplane = Private Server
+- Dimension Door = Long Glitch
+- Dispel Evil and Good = Purge Code
+- Divination = Prediction
+- Divine Word = Kill Command
+- Dominate Beast = Override Animal
+- Dominate Monster = Override Creature
+- Dominate Person = Override Person
+- Dream = Dream Hack
+- Etherealness = Phase Out
+- Eyebite = Death Stare
+- Faithful Hound = Guard Dog Program
+- Find the Path = Satnav
+- Finger of Death = Kill Code
+- Fire Shield = Heat Shield
+- Flame Strike = Orbital Fire
+- Flesh to Stone = Freeze Body
+- Forbiddance = Lockdown
+- Freezing Sphere = Cryo Bomb
+- Gate = Portal Hack
+- Geas = Binding Order
+- Giant Insect = Giant Bug Bot
+- Glibness = Silver Tongue
+- Globe of Invulnerability = Firewall Bubble
+- Greater Restoration = Full Restore
+- Guardian of Faith = Sentry Turret
+- Guards and Wards = Building Security
+- Hallow = Secure Zone
+- Hallucinatory Terrain = Fake Terrain
+- Heroes' Feast = Banquet Print
+- Holy Aura = Shining Field
+- Incendiary Cloud = Ember Cloud
+- Insect Plague = Bug Plague
+- Instant Summons = Recall Tag
+- Irresistible Dance = Dance Virus
+- Legend Lore = Deep Search
+- Magic Jar = Body Hijack
+- Magnificent Mansion = Luxury Server
+- Mass Cure Wounds = Mass Patch Up
+- Mass Heal = Mass Repair
+- Meteor Swarm = Satellite Strike
+- Mind Blank = Mind Firewall
+- Mirage Arcane = Total Mirage
+- Mislead = Decoy Double
+- Modify Memory = Memory Edit
+- Passwall = Wall Breach
+- Phantasmal Killer = Nightmare Feed
+- Planar Ally = Hired Code
+- Planar Binding = Code Binding
+- Plane Shift = Network Jump
+- Polymorph = Morph
+- Power Word Heal = Heal Override
+- Power Word Kill = Terminate
+- Power Word Stun = Stun Override
+- Prismatic Spray = Rainbow Laser
+- Prismatic Wall = Rainbow Firewall
+- Private Sanctum = Secure Room
+- Programmed Illusion = Triggered Hologram
+- Project Image = Remote Avatar
+- Raise Dead = Revive
+- Reincarnate = New Body
+- Resilient Sphere = Force Bubble
+- Resurrection = Full Revive
+- Scrying = Remote Watch
+- Secret Chest = Cloud Storage
+- Seeming = Mass Face Filter
+- Sequester = Hide Away
+- Shapechange = Full Morph
+- Simulacrum = Android Copy
+- Stone Shape = Concrete Shape
+- Stoneskin = Hardened Skin
+- Summon Dragon = Summon War Drone
+- Sunbeam = Sun Laser
+- Sunburst = Flashburst
+- Symbol = Kill Switch
+- Telepathic Bond = Mind Link
+- Teleportation Circle = Teleport Pad
+- Transport via Plants = Pipe Travel
+- Tree Stride = Pole Hop
+- True Polymorph = True Morph
+- True Resurrection = True Revive
+- Vitriolic Sphere = Acid Bomb
+- Wall of Stone = Concrete Wall
+- Wall of Thorns = Razor Wire Wall
+- Weird = Mass Nightmare
+- Wind Walk = Cloud Upload
+- Word of Recall = Recall Home
+
 ## Descriptions
 What the player reads for a program, in place of the D&D wording. Only the words change: the rules stay the same.
 - Alarm: Set an alarm on a door, window or area (up to a 20-foot cube) for 8 hours: it beeps, or only you are alerted (it wakes you), when a creature you didn't name touches or enters it.
@@ -224,3 +345,70 @@ What the player reads for a program, in place of the D&D wording. Only the words
 - Wind Wall: A wall of strong wind rises: each creature where it rises (name up to three) makes a STR save, 4d8 bludgeoning (half on a success). While you concentrate, bullets, arrows and other weapons shot or thrown across it miss, both ways (a thrown boulder doesn't). Concentration, up to a minute.
 - Charged Pipe: Bonus action. For a minute, the baton or steel pipe in your hand hits with your programming ability instead of Strength, its damage die is a d8 (d10 at level 5, d12 at 11, 2d6 at 17), and it can deal force damage.
 - Preserve: For 10 days a body you touch doesn't rot and can't be puppeted (become undead); those days don't count against the time limit for bringing it back.
+- Full Upload: You and up to eight willing creatures upload your minds into the deep net (the Astral Plane), leaving your bodies asleep; a thin data link ties each one to its body.
+- Quarantine: A creature within 30 feet makes a CHA save or is shut away in a harmless quarantine while you concentrate. If it isn't from this world (an aberration, celestial, elemental, fey or fiend) and the program lasts the full minute, it never comes back. One more creature for each slot level above 4. Concentration, up to a minute.
+- Ask the Core: Ask the deepest system you can reach up to three yes-or-no questions and get true answers (or 'unclear'). Running it again before a long rest may give random answers.
+- Orbital Strike: A pillar of light from orbit within 90 feet. Searing: creatures in it make a DEX save, 6d12 radiant (half on a success), and again when they end their turns there. Healing: you regain 4d12 + your programming modifier HP. Run it again for more light (an action, no slot). /run orbital strike searing at <target>, or healing. +1d12 for each slot level above 7. Concentration, up to 10 minutes.
+- Nightmare Avatar: A nightmare avatar appears by a creature within 60 feet and makes a melee program attack: 3d12 + your programming modifier psychic, and it's Frightened until your next turn. Run it again to have the avatar leap and strike again (a bonus action, no slot). +1d12 for each slot level above 6. Concentration, up to 10 minutes.
+- Swarm Avatars: Glowing avatars flit around you: an enemy that starts its turn in reach, or moves in, makes a WIS save, 5d8 force (half on a success), once a turn. You can Disengage as a bonus action (/disengage). +1d8 for each slot level above 4. Concentration, up to 10 minutes.
+- Elemental Swarm: Elemental code swirls around you: your attacks deal 2d8 more damage to an enemy within reach (acid, cold, fire or lightning, whichever hurts it most). +1d8 for each slot level above 4. Concentration, up to 10 minutes.
+- Elemental Burst: A Large burst of elemental code by a creature within 60 feet: it makes a DEX save or takes 8d8 and is Restrained (the element that hurts it most: lightning, thunder, fire or cold). At the start of each of its turns it saves again: 4d8 more on a failure, free on a success. Run it again to send the burst at another creature (an action, no slot). +1d8 for each slot level above 5. Concentration, up to 10 minutes.
+- Dark Web Query: You reach out to something deep in the dark web: a DC 15 INT save. On a success, ask up to five questions, each answered in a word by the GM. On a failure, 6d6 psychic and you're Incapacitated until a long rest.
+- Corpse Army: Only at night: three bodies are puppeted by your code (as ghouls) to serve you for 24 hours, fighting at your side; one more for each slot level above 6.
+- 3D Print: Print an object of plastic, stone or metal up to a 5-foot cube. It lasts from minutes (gems, metals) to a day (plastic); made into credits or food, it fails.
+- Private Server: A door to an empty 30-foot room on a private server, for an hour. Whatever's inside when it ends stays there, and you can reach that room again by running it.
+- Phase Out: For up to 8 hours you shift out of phase (into the Ethereal Plane): you can pass through walls and see the world dimly, but can't touch or be touched by anything there.
+- Guard Dog Program: An invisible guard dog program watches over you for 8 hours, barking at anyone who comes near without the password. At the start of each of your turns in a fight it bites an enemy beside you: a DEX save or 4d8 force.
+- Orbital Fire: A column of fire from orbit roars down on a 10-foot radius within 60 feet: each creature in it makes a DEX save, 5d6 fire and 5d6 radiant (half on a success). +1d6 of each for each slot level above 5.
+- Portal Hack: A portal 5 to 20 feet wide to an exact place in another world (another plane), for up to a minute. Naming a creature there pulls it through to you (it isn't under your control). Concentration.
+- Giant Bug Bot: A giant centipede, spider or wasp robot fights for you while you concentrate, acting right after you: AC 11 + the slot level, 30 HP (+10 a level above 4), and attacks equal to half the slot level, each a Poison Jab (your program attack bonus, 1d6 + 3 + the slot level piercing and 1d4 poison). A spider can also shoot Web Bolts. /run giant bug bot spider. Concentration, up to 10 minutes.
+- Sentry Turret: A sentry turret stands by you for 8 hours: an enemy that starts its turn in reach, or moves in, makes a DEX save, 20 radiant (half on a success). It shuts down once it has dealt 60 damage.
+- Building Security: For 24 hours, secure up to 2,500 square feet: smoke in corridors, locked-down doors, sticky foam on stairs, misleading signs and more.
+- Secure Zone: Over 24 hours, make an area up to 60 feet across safe or hostile: chosen kinds of creature can't enter or charm those inside, plus one more effect like courage or darkness.
+- Banquet Print: A magnificent printed feast for you and your companions (ten minutes to print, an hour to eat): for 24 hours you resist poison, can't be Frightened or Poisoned, and gain 2d10 max HP and HP (it stacks with Aid).
+- Shining Field: Light blazes from you: you have Advantage on all saves, attacks against you have Disadvantage, and a fiend or undead that hits you in melee makes a CON save or is Blinded until the end of its next turn. Concentration, up to a minute.
+- Recall Tag: Tag an object (up to 10 pounds) and a chip; snap the chip later to bring the object to your hand from anywhere.
+- Body Hijack: Over a minute your code moves into a device, and from there you can try to take over a humanoid within 100 feet (a CHA save). The GM tells it.
+- Luxury Server: A door to a grand private server: a mansion with servants and a feast for 100, for 24 hours, for you and those you choose.
+- Hired Code: Ask something powerful in the deep net for help: it sends a celestial, elemental or fiend, which serves for a price you agree (often credits or a job).
+- Code Binding: Bind a celestial, elemental, fey or fiend within 60 feet to serve you for 24 hours (longer with higher slots): it makes a CHA save or follows your commands.
+- Network Jump: You and up to eight willing creatures holding hands jump to another world (another plane of existence). You arrive near your destination (exactly, if you know a teleport pad there).
+- New Body: A Humanoid dead no more than 10 days comes back in a new grown or built body (roll 1d10 for its model), keeping its memories and abilities.
+- Cloud Storage: Hide a chest (up to 12 cubic feet) in cloud storage; call it back to you whenever you like with the small key you keep.
+- Summon War Drone: A war drone fights for you while you concentrate, acting right after you: AC 14 + the slot level, 50 HP (+10 a level above 5), Rends equal to half the slot level (your program attack bonus, 1d6 + 4 + the slot level piercing), then a 2d6 burst of the type you pick (DEX save for half). You resist that type too. /run summon war drone fire. Concentration, up to an hour.
+- Kill Switch: Hidden trap code (taking a minute to write) that wakes when its trigger comes: everyone within 60 feet suffers its effect, death (10d10 necrotic, CON half), discord, fear, pain, sleep or stunning. The GM tells it.
+- Teleport Pad: Set up a pad that opens a portal for a round to a permanent teleport pad whose codes you know.
+- Pipe Travel: For a minute, step into a big pipe or cable duct and out of another of the same kind anywhere in this world that you've seen or touched.
+- Pole Hop: For up to a minute, step into a lamp post or phone mast and out of another of the same kind within 500 feet, using 5 feet of movement. Concentration.
+- Cloud Upload: You and up to ten willing creatures upload yourselves as clouds of data for 8 hours, flying at 300 feet. Changing back takes a minute.
+- Awaken AI: After 8 hours of coding, a beast, plant or machine you touch gains Intelligence 10 and a language you know, and is friendly to you for 30 days.
+- Dead Zone: A 10-foot dead zone around you: no program or strange tech works inside it. Enemies can't run programs at you, and those beside you can't run any at all, but you can't run programs either while it lasts (/run end drops it). Concentration, up to an hour.
+- Blade Drones: A wall of whirling blade drones within 90 feet: each creature in it makes a DEX save, 6d10 force (half on a success), and again when it ends its turn there. Concentration, up to 10 minutes.
+- Rot Code: Rotting code on one creature within 30 feet: CON save, 8d8 necrotic (half on a success; a plant always fails). +1d8 for each slot level above 4.
+- Death Field: A draining field fills a 60-foot sphere at a point within 150 feet: each creature in it makes a CON save, 8d8 necrotic (half on a success). +2d8 for each slot level above 6.
+- Purge Code: Strange or corrupted code (celestials, elementals, fey, fiends and undead) has Disadvantage on attacks against you while you concentrate. End it early with an action: /run purge code dismiss at <one beside you> (a CHA save, or it's sent back where it came from), or /run purge code break (ends charm and fear such creatures put on you). Concentration, up to a minute.
+- Heal: A full repair restores 70 HP to you or someone you choose within 60 feet, and ends Blinded, Deafened and Poisoned. +10 HP for each slot level above 6.
+- Mind Firewall: For 24 hours you're immune to psychic damage and to being Charmed, and no program can read your thoughts, find you or watch you.
+- Force Fist: A Large fist of force within 120 feet strikes: a melee program attack, 5d8 force. Run it again to strike again (a bonus action, no slot). +2d8 for each slot level above 5. Concentration, up to a minute.
+- Hard-light Sword: A sword of hard light within 90 feet makes a melee program attack: 4d12 + your programming modifier force. Run it again while it lasts to attack with it again (a bonus action, no slot). Concentration, up to a minute.
+- Cable Tentacles: Thick black cables fill a 20-foot square within 90 feet: each creature in it makes a STR save or takes 3d6 bludgeoning and is Restrained, and saves again when it ends its turn there. A Restrained creature breaks free with a STR save at the end of each of its turns. Concentration, up to a minute.
+- Bug Plague: A swarm of tiny drones fills a 20-foot sphere within 300 feet: each creature in it makes a CON save, 4d10 piercing (half on a success), and again at the end of each of its turns there. +1d10 for each slot level above 5. Concentration, up to 10 minutes.
+- Satellite Strike: Four blazing strikes from orbit hit points up to a mile away, each a 40-foot sphere: each creature in them makes a DEX save, 20d6 fire and 20d6 bludgeoning (half on a success), once however many spheres it's in.
+- Sun Laser: A 60-foot line of blinding light from you: each creature in it makes a CON save, 6d8 radiant and Blinded until your next turn on a failure, half damage only on a success. Run it again while it lasts for a new line (an action, no slot). Concentration, up to a minute.
+- Flashburst: Blinding light flashes in a 60-foot sphere within 150 feet: each creature in it makes a CON save, or takes 12d6 radiant and is Blinded for a minute (repeating the save at the end of each of its turns). Half damage on a success, and no blindness.
+- Android Copy: Over 12 hours you build an android copy of a beast or humanoid, with half its HP, that obeys you. The GM plays it.
+- Clone Backup: Over an hour you start growing an inert copy of a creature in a tank. 120 days later it's ready; if the creature dies, its mind can move into the clone. The GM tells it.
+- Kill Command: A bonus action: a command no system can refuse. The creatures you pick within 30 feet make a CHA save. On a failure, by its HP: 20 or fewer, it dies; 21-30, Blinded, Deafened and Stunned; 31-40, Blinded and Deafened; 41-50, Deafened for a minute. A celestial, elemental, fey or fiend that fails is sent back where it came from, whatever its HP.
+- Recall Home: You and up to five willing creatures within 5 feet teleport to a safe house you've prepared (by running it there first).
+- Satnav: For up to a day you know the most direct route to a place you know in this world, and which way to go at every turn. Concentration.
+- Remote Watch: See and hear a creature in this world for up to 10 minutes, through an invisible camera near it. It makes a WIS save (easier the less you know of it) to block you. Concentration.
+- Mind Link: Up to eight willing creatures within 30 feet can talk mind to mind for an hour, at any distance in this world.
+- Teleport: You and up to eight willing creatures within 10 feet teleport to a place in this world; the better you know it, the more likely you arrive on target.
+- Lockdown: For a day, nobody can teleport or use portals into an area up to 40,000 square feet; chosen kinds of creature (celestials, fiends, undead...) take 5d10 radiant or necrotic entering it.
+- Hardened Skin: Your skin hardens like armour plate: Resistance to bludgeoning, piercing and slashing damage (half damage). Concentration, up to an hour.
+- Concrete Shape: Shape a piece of stone or concrete up to 5 feet across as you like: a passage through a wall, a sealed door, a statue or a crude weapon.
+- Razor Wire Wall: A wall of razor wire within 120 feet: each creature where it appears makes a DEX save, 7d8 piercing (half on a success), and a creature that ends its turn in it saves again against 7d8 slashing. +1d8 for each slot level above 6. Concentration, up to 10 minutes.
+- Repel Field: A 10-foot barrier around you that living creatures can't pass: enemies beside you are held back at its edge, and none but constructs and undead can come up to you. They can still shoot and run programs through it. If you walk up to one of them, the program ends. Concentration, up to an hour.
+- Deep Search: Name a famous person, place or object: you dig up the important records about it, more the more you already know.
+- Hide Away: An object or willing creature you touch becomes invisible and hidden from all tracking until a condition you set; a creature sleeps without aging.
+- Death Stare: Your eyes go black. A creature within 60 feet makes a WIS save or suffers the effect you pick: asleep (Unconscious until it takes damage), panicked (Frightened, fleeing from you) or sickened (Poisoned), while the program lasts. Run it again each turn at another creature (an action, no slot), but not one that resisted it. /run death stare asleep at <target>. Concentration, up to a minute.

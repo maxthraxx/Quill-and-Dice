@@ -1118,7 +1118,7 @@ def use_item(state: GameState, dice: Dice, name: str, on: str = "") -> list[Even
         if err:
             return [error(err)]
     if not data:
-        return [Event("info", f"You use the {item.name}. [dim](The GM will decide what happens.)[/dim]",
+        return [Event("info", f"You use the {rules.titled(item.name)}. [dim](The GM will decide what happens.)[/dim]",
                       f"PC uses {item.name}")]
     if not ch.remove_item(item.name):
         return [error(f"You don't have '{name}'.")]

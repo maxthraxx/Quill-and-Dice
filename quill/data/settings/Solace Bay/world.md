@@ -84,3 +84,11 @@ nobody asks questions. Mysteries more than gore.
 - Scroll = File
 - Thaumaturge = Technician
 - Magician = Coder
+- Drink = Take
+- Drinking = Taking
+- Drank = Took
+- Ritual Sickle = Ritual knife
+- Pact Blade = Cursed blade
+- Radiant Flame = Flash beam
+- Vine Staff = Thorned pipe
+- Verdant Wisp = Spore drone
