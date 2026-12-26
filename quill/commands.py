@@ -1122,7 +1122,8 @@ def c_spells(state, dice, arg):
         lines = [f"[b]Spells[/b] ({ch.species_spell_ability}) · attack {sum(v for _, v in parts):+d} · save DC {dc}"]
     slots = [f"L{i + 1} {ch.slots_left(i + 1)}/{m}" for i, m in enumerate(ch.slots_max) if m]
     lines.append("[b]Slots[/b]  " + ("  ·  ".join(slots) if slots else "none yet"))
-    origin = titled(ch.lineage or ch.species)
+    model = ch.is_partner and naming.model(ch.species)  # (a partner model: "Logic model, Animal link")
+    origin = f"{model}, {_version_name(ch)}" if model and ch.lineage else model or titled(ch.lineage or ch.species)
     for level in sorted({S.SPELLS[s]["level"] for s in ch.spells}):  # cantrips, then level 1, 2, ...
         lines.append("\n[b]" + ("Cantrips" if level == 0 else f"Level {level}") + "[/b]")
         for s in sorted(s for s in ch.spells if S.SPELLS[s]["level"] == level):

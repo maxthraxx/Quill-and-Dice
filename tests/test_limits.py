@@ -399,3 +399,21 @@ def test_a_swap_needs_gear_the_game_knows(tmp_path):
     gear.write_text((gear.read_text() if gear.exists() else "# Gear\n") + "\n## Swaps\n- Shortbow = Laser gun\n")
     _, problems = worlds.read(folder)
     assert any("Laser gun" in p for p in problems), problems
+
+
+def test_solace_bays_programs_have_its_own_names_and_a_models_label():
+    import re
+    from pathlib import Path
+
+    from quill import commands
+    from quill.dice import Dice
+    world, problems = worlds.read(Path(worlds.__file__).parent / "data" / "settings" / "Solace Bay")
+    assert problems == []
+    s = GameState(worlds.make_hero(world.partners[0]))  # (Vector: a Logic model, so a forest gnome underneath)
+    worlds.begin(s, world)
+    try:
+        assert naming.shown("Mage Hand") == "Remote Grab" and naming.real("counter-hack", "spell") == "counterspell"
+        text = re.sub(r"\[/?[^\]]*\]", "", "\n".join(e.text for e in commands.handle(s, Dice(), "/spells").events))
+        assert "Remote Grab" in text and "(Logic model, Animal link" in text and "Gnome" not in text
+    finally:
+        naming.use(None)
