@@ -211,7 +211,7 @@ def test_switchgm_goes_back_to_claude_through_claude_code_or_the_key(playing_loc
     seen = []
     run(app, [type_command("/switchgm"), check(lambda a: seen.append((_screen(a), a.screen.options))),
               lambda a, p: p.press("1"), lambda a, p: p.press("1"), lambda a, p: p.pause(0.3)])
-    assert seen[0] == ("🐉 Which GM do you want to use?", ["Claude", "Gemini", "ChatGPT", "OpenRouter (API key)", "A local model (experimental)", "Cancel"])
+    assert seen[0] == ("📓 Which GM do you want to use?", ["Claude", "Gemini", "ChatGPT", "OpenRouter (API key)", "A local model (experimental)", "Cancel"])
     assert settings.get("backend") == "cli"  # (no API key: the Claude CLI login)
     monkeypatch.setattr(app_mod, "api_key_available", lambda: True)
     settings.set_value("backend", "local")
@@ -236,4 +236,4 @@ def test_switchgm_can_pick_a_local_model_or_gemini_or_change_nothing(playing_loc
 def test_the_old_local_command_opens_switchgm(playing_locally):
     seen = []
     run(DungeonApp(), [type_command("/local"), check(lambda a: seen.append(_screen(a)))])
-    assert seen == ["🐉 Which GM do you want to use?"]
+    assert seen == ["📓 Which GM do you want to use?"]

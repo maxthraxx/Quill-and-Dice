@@ -316,8 +316,8 @@ def test_the_first_start_asks_which_gm_and_claude_goes_on_as_before(first_time):
               check(lambda a: seen.append(_screen(a))), lambda a, p: p.press("escape"),
               check(lambda a: seen.append(_screen(a))), lambda a, p: p.press("2"),
               check(lambda a: seen.append(_screen(a)))])
-    assert seen[0] == seen[1] == "🐉 Which GM do you want to use?"  # (Esc doesn't pick for you)
-    assert seen[2] == seen[3] == "🐉 Which Claude?"  # (nor here: a model has to be picked)
+    assert seen[0] == seen[1] == "📓 Which GM do you want to use?"  # (Esc doesn't pick for you)
+    assert seen[2] == seen[3] == "📓 Which Claude?"  # (nor here: a model has to be picked)
     assert "Choose your hero" in seen[4] and settings.get("backend") is None
     assert settings.get("model") == "claude-haiku-5-5"
 

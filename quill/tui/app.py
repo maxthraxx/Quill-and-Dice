@@ -496,7 +496,7 @@ class StoryLog(VerticalScroll):
     def add(self, kind: str, text: str) -> None:
         text = safe_markup(text)
         if kind == "gm":
-            w = Static(f"[b]🐉 Game Master[/b]\n{text}", classes="msg msg-gm")
+            w = Static(f"[b]📓 Game Master[/b]\n{text}", classes="msg msg-gm")
         elif kind == "player":
             w = Static(f"[b]🧝 You[/b]\n{text}", classes="msg msg-player")
         elif kind in ("roll", "combat", "levelup"):
@@ -518,7 +518,7 @@ class StoryLog(VerticalScroll):
             last.remove()
 
     def start_gm(self) -> Static:
-        w = Static("[b]🐉 Game Master[/b]\n", classes="msg msg-gm")
+        w = Static("[b]📓 Game Master[/b]\n", classes="msg msg-gm")
         self.mount(w)
         self.scroll_end(animate=False)
         return w
@@ -1659,7 +1659,7 @@ class DungeonApp(App):
             else:
                 self.ask_claude_model(then)
 
-        self.push_screen(ChoicePrompt("🐉 Which GM do you want to use?", GM_QUESTION, GM_OPTIONS, escape=False),
+        self.push_screen(ChoicePrompt("📓 Which GM do you want to use?", GM_QUESTION, GM_OPTIONS, escape=False),
                          picked)
 
     def switch_gm(self) -> None:
@@ -1676,7 +1676,7 @@ class DungeonApp(App):
             elif i == 4:
                 self.ask_local()
 
-        self.push_screen(ChoicePrompt("🐉 Which GM do you want to use?", GM_QUESTION, [*GM_OPTIONS, "Cancel"]),
+        self.push_screen(ChoicePrompt("📓 Which GM do you want to use?", GM_QUESTION, [*GM_OPTIONS, "Cancel"]),
                          picked)
 
     def ask_claude_model(self, then: Callable[[], None], cancel: bool = False) -> None:
@@ -1694,7 +1694,7 @@ class DungeonApp(App):
             then()
 
         options = [label for label, _ in CLAUDE_MODELS] + (["Cancel"] if cancel else [])
-        self.push_screen(ChoicePrompt("🐉 Which Claude?", CLAUDE_MODEL_QUESTION, options, escape=cancel), picked)
+        self.push_screen(ChoicePrompt("📓 Which Claude?", CLAUDE_MODEL_QUESTION, options, escape=cancel), picked)
 
     def use_claude(self) -> None:
         """Claude: through the API key if there is one, as a new story would, otherwise the Claude CLI login."""
@@ -2146,7 +2146,7 @@ class DungeonApp(App):
         if not self._gm_widget:
             self._gm_start()
         self._gm_buf += text
-        self._gm_widget.update(f"[b]🐉 Game Master[/b]\n{gm_markup(self._gm_buf)}")
+        self._gm_widget.update(f"[b]📓 Game Master[/b]\n{gm_markup(self._gm_buf)}")
         self.query_one(StoryLog).scroll_end(animate=False)
 
     def _gm_finish_block(self) -> None:
