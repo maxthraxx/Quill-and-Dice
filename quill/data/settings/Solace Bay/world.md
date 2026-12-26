@@ -82,3 +82,5 @@ nobody asks questions. Mysteries more than gore.
 - Divine Strike = Charged Hit
 - Smite = Overcharge
 - Scroll = File
+- Thaumaturge = Technician
+- Magician = Coder
