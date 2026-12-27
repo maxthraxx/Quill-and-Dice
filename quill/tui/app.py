@@ -10,6 +10,7 @@ import re
 import signal
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -1012,6 +1013,10 @@ class DungeonApp(App):
         super().__init__()
         self.saves_moved = saves_moved  # (moved, left behind) when saves moved to the new folder at start
         self.settings_made = settings_made  # the settings file was written just now (the first start)
+        # The die on screen (only a show: the game's own dice pick every number). phase: "waiting" (for Ctrl+R),
+        # "rolling" (spinning), "landed" (on the roll: face, ok); {} when there's none.
+        self.die: dict = {}
+        self._landing = False  # (the roll the GM asked for is being made: the die lands on it)
         # First time here (no saves): Thalia is a stand-in until the player picks a hero.
         self.unreadable: list[str] = []
         if state is None:
@@ -1049,6 +1054,7 @@ class DungeonApp(App):
                 log = StoryLog(id="story")
                 log.border_title = "The Story"
                 yield log
+                yield Static("", id="die")
                 yield Static("", id="quick")
                 yield Input(placeholder="What do you do?  (or /help for commands)")
             yield SidePanel(self.state)
@@ -1057,6 +1063,8 @@ class DungeonApp(App):
     def on_mount(self) -> None:
         actions.ask_reroll = self.ask_reroll
         actions.ask_choice = self.ask_choice
+        actions.on_d20 = self._d20_rolled
+        self._die_timer = self.set_interval(0.05, self._die_tick, pause=True)
         # Closing the terminal window (SIGHUP) or being told to stop (SIGTERM) quits like pressing quit: a popup
         # takes its "no" answer and the command finishes and saves, so it can't undo a bad roll.
         loop = asyncio.get_running_loop()
@@ -1540,6 +1548,9 @@ class DungeonApp(App):
         event.input.value = ""
         if not line:
             return
+        if self.die.get("phase") == "landed" and not self.state.pending_roll:  # (the last roll stays till now)
+            self.die = {}
+            self._show_die()
         if line.split()[0].lower() in ("/notes", "/note"):  # (even while the GM is talking: nothing to wait for)
             if line.split()[1:]:
                 self.show_events(commands.c_notes(self.state, self.dice, line.split(None, 1)[1]).events)
@@ -1624,6 +1635,7 @@ class DungeonApp(App):
         self.state.save()
 
     def _command_done(self, outcome: commands.Outcome) -> None:
+        self._landing = False
         self.show_events(outcome.events)
         self.state.save()
         self.refresh_panels()
@@ -2300,14 +2312,91 @@ class DungeonApp(App):
             edge = {1: " with Advantage", -1: " with Disadvantage"}.get(p.get("adv", 0), "")
             quick.update(f"[b #e0af68]🎲 Roll {titled(p['stat'])} {p['kind']} (DC {p['dc']}){edge}[/]  "
                          "[dim]press Ctrl+R[/dim]")
+            if self.die.get("phase") not in ("waiting", "rolling"):
+                self.die = {"phase": "waiting", "face": None}
         else:
             quick.update(quick_bar(bool(s.encounter)))
+            if self.die.get("phase") in ("waiting", "rolling"):  # (the roll was cancelled)
+                self.die = {}
+        self._show_die()
+
+    # ── The die on screen ───────────────────────────────────────────────────
+    ROLL_TIME = 0.9  # seconds the die spins before the roll is made and shown
+
+    def _show_die(self) -> None:
+        box = self.query_one("#die", Static)
+        d, p = self.die, self.state.pending_roll
+        box.display = bool(d)
+        if not d:
+            self._die_timer.pause()
+            return
+        mode = settings.get("dice") or "on roll"
+        spinning = d["phase"] == "rolling" or (d["phase"] == "waiting" and mode == "always")
+        (self._die_timer.resume if spinning else self._die_timer.pause)()
+        face = d.get("face")
+        if d["phase"] == "landed":
+            colour = {True: "#9ece6a", False: "#f7768e"}.get(d.get("ok"), "#c0caf5")
+            word = {True: "SUCCESS", False: "FAIL"}.get(d.get("ok"), "")
+            label, hint = d.get("label", ""), f"[b {colour}]{word}[/]"
+        else:
+            colour = "#e0af68"
+            label = d["label"] = die_label(p) if p else d.get("label", "")
+            hint = "[dim]rolling…[/dim]" if d["phase"] == "rolling" else "[dim]press Ctrl+R to roll[/dim]"
+            if not spinning:
+                face = None
+        shown = f"{face:>2}" if face else " ?"
+        box.update(f"[{colour}]╭──────╮[/]\n[{colour}]│  [b]{shown}[/b]  │[/]  [b]{escape(naming.in_text(label))}[/b]"
+                   f"\n[{colour}]╰──────╯[/]  {hint}")
+
+    def _die_tick(self) -> None:
+        """A new face while the die spins: quick at first, then slower, and when the time's up, the real roll."""
+        d = self.die
+        now = time.monotonic()
+        if d.get("phase") == "rolling":
+            gone = now - d["start"]
+            if gone >= self.ROLL_TIME:
+                d["phase"] = "waiting"  # (until the roll lands: _d20_rolled)
+                self._die_timer.pause()
+                self._make_roll()
+                return
+            if now < d.get("next", 0):
+                return
+            d["next"] = now + 0.04 + 0.25 * (gone / self.ROLL_TIME) ** 2
+        elif now < d.get("next", 0):
+            return
+        else:
+            d["next"] = now + 0.12
+        d["face"] = _SPIN.choice([n for n in range(1, 21) if n != d.get("face")])
+        self._show_die()
+
+    def _make_roll(self) -> None:
+        p = self.state.pending_roll
+        if p:
+            self._landing = True
+            self.run_command("/check" if p["kind"] == "check" else "/save")
+
+    def _d20_rolled(self, natural: int | None, ok: bool | None) -> None:
+        """actions.on_d20, from the command's thread: the roll the GM asked for is made; the die lands on it (and
+        again on a reroll, like Heroic Inspiration's)."""
+        if self._landing:
+            self._to_screen(self._land, natural, ok)
+
+    def _land(self, natural: int | None, ok: bool | None) -> None:
+        self.die = {"phase": "landed", "face": natural, "ok": ok, "label": self.die.get("label", "")}
+        self._show_die()
 
     # ── Key actions ─────────────────────────────────────────────────────────
     def action_roll(self) -> None:
         p = self.state.pending_roll
         if p:
-            self.run_command("/check" if p["kind"] == "check" else "/save")
+            if self.busy or self.die.get("phase") == "rolling":
+                return
+            if (settings.get("dice") or "on roll") == "still":
+                self._make_roll()
+                return
+            self.die = {"phase": "rolling", "start": time.monotonic(), "face": self.die.get("face"),
+                        "label": die_label(p)}
+            self._show_die()
         else:
             inp = self.query_one(Input)
             inp.value = "/roll "
@@ -2345,6 +2434,23 @@ class DungeonApp(App):
     def action_save(self) -> None:
         path = self.state.save()
         self.notify(f"Saved to {path}")
+
+
+_SPIN = random.Random()  # (the spinning die's faces: never the game's own dice)
+
+
+def die_label(p: dict) -> str:
+    """What a roll the GM asked for is, under the die: "Wisdom (Insight) check · DC 12 · with Advantage"."""
+    stat = str(p["stat"])
+    if stat.upper()[:3] in rules.ABILITY_NAMES and (p["kind"] == "save" or stat.upper() in rules.ABILITY_NAMES):
+        name = rules.ABILITY_NAMES[stat.upper()[:3]]
+    elif stat.lower() in rules.SKILLS:
+        name = f"{rules.ABILITY_NAMES[rules.SKILLS[stat.lower()]]} ({titled(stat.lower())})"
+    else:
+        name = titled(stat)
+    kind = "saving throw" if p["kind"] == "save" else "check"
+    edge = {1: " · with Advantage", -1: " · with Disadvantage"}.get(p.get("adv", 0), "")
+    return f"{name} {kind} · DC {p['dc']}{edge}"
 
 
 START_LOCATION = "The road to Millbrook"

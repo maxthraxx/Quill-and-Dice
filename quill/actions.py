@@ -21,6 +21,10 @@ from .state import GameState
 # The TUI sets this; without it, only an armed /inspiration rerolls.
 ask_reroll: Callable[[str], bool] | None = None
 
+# Told of each d20 test's result as it's rolled: the face that counted (None if there wasn't one) and whether it
+# beat the DC (None with no DC). The TUI sets this, for the die on screen to land on the real roll.
+on_d20: Callable[[int | None, bool | None], None] | None = None
+
 # Asks the player to pick one of several options: called with a title, an explanation and the option
 # labels (the last one is always the "no thanks" choice). Returns the chosen index. The TUI sets this;
 # without it, choose() uses its default.
@@ -331,6 +335,8 @@ def _resolve_d20(label: str, r: Roll, dc: int | None, notes: list[str] | None = 
     elif r.natural == 1:
         text += "  [dim]natural 1…[/dim]"
         gm += " (nat 1)"
+    if on_d20:
+        on_d20(r.natural, success)
     return [Event("roll", with_notes(text, notes or []), gm_notes(gm, notes or []))], success
 
 
