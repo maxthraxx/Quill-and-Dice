@@ -230,3 +230,29 @@ def test_the_die_for_a_roll_the_gm_asks_for_goes_after_its_words(saves):
     assert seen[0] == ["gm", "die"]  # (its words, then the die)
     kinds = [e["kind"] for e in app.state.log]
     assert kinds[kinds.index("die") - 1] == "gm" and kinds[kinds.index("die") + 1] == "roll"  # (then the result)
+
+
+def test_the_die_shows_the_real_roll_before_a_reroll_is_offered_then_rolls_again(saves):
+    """Found in a playtest: the die still showed a spinning number (14) while Heroic Inspiration asked about the
+    real roll (10)."""
+    from quill.tui.app import RerollPrompt
+    from tests.test_engine import Scripted
+    s = GameState(premade("rogue"), location="Mill")
+    s.pending_roll = dict(CHECK)
+    s.character.heroic_inspiration = True
+    s.save()
+    app, seen, drawn = DungeonApp(dice=Dice(Scripted([2, 18]))), [], []
+    draw = app._show_die
+
+    def noted():  # (every change the die shows: a moment between two looks could miss one)
+        drawn.append((app.die.get("phase"), app.die.get("face"), app.die.get("then")))
+        draw()
+    app._show_die = noted
+    run(app, [keys("ctrl+r"), lambda app, pilot: pilot.pause(1.2),
+              check(lambda a: seen.append((isinstance(a.screen, RerollPrompt), shown_die(a), len(drawn)))),
+              keys("y"), lambda app, pilot: pilot.pause(1.4), check(lambda a: seen.append(shown_die(a)))])
+    (asked, before, at), after = seen
+    assert asked and " 2" in before and "FAIL" in before  # (the real roll, under the question)
+    assert any(phase == "rolling" and then for phase, _, then in drawn[at:])  # (the reroll spins the die again)
+    die = [e for e in app.state.log if e["kind"] == "die"][-1]["die"]
+    assert "18" in after and "SUCCESS" in after and (die["face"], die["ok"]) == (18, True)  # (and kept so)

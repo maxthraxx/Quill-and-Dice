@@ -2417,7 +2417,8 @@ class DungeonApp(App):
         waits = self.die.get("phase") in ("waiting", "rolling")
         if s.pending_roll and (self._die_view is None or not waits):  # (an older save, from before the die; or
             self._new_die(f"🎲 {die_label(s.pending_roll)}")  # another roll came first: it waits below that)
-        elif not s.pending_roll and waits and self._die_view is not None and self._go is None:
+        elif not s.pending_roll and waits and self._die_view is not None and self._go is None and not self.die.get(
+                "then"):  # (not a reroll's spin: the roll was made)
             view, self.die, self._die_view = self._die_view, {}, None
             view.draw()  # (the roll was cancelled: "not rolled")
         self._show_die()
@@ -2462,8 +2463,12 @@ class DungeonApp(App):
         if d.get("phase") == "rolling":
             gone = now - d["start"]
             if gone >= self.ROLL_TIME:
-                d["phase"] = "waiting"  # (until the roll lands: _d20_rolled)
                 self._die_timer.pause()
+                if d.get("then"):  # (a reroll's spin: it lands on the new roll)
+                    self.die = {}
+                    self._land(*d["then"])
+                    return
+                d["phase"] = "waiting"  # (until the roll lands: _d20_rolled)
                 (self._release_roll if self._go is not None else self._make_roll)()
                 return
             if now < d.get("next", 0):
@@ -2489,6 +2494,14 @@ class DungeonApp(App):
             self._to_screen(self._land, natural, ok)
 
     def _land(self, natural: int | None, ok: bool | None) -> None:
+        d = self.die
+        if d.get("then"):  # (spinning again for a reroll: it lands on the newest)
+            d["then"] = (natural, ok)
+            return
+        if d.get("phase") == "landed" and d.get("face") != natural:  # (a reroll, as Heroic Inspiration's: it spins
+            self.die = {"phase": "rolling", "start": time.monotonic(), "face": d.get("face"), "then": (natural, ok)}
+            self._show_die()  # again, then lands on the new roll)
+            return
         self.die = {"phase": "landed", "face": natural, "ok": ok}
         if self._die_view is not None:
             self._die_view.entry.setdefault("die", {}).update(face=natural, ok=ok, landed=True)

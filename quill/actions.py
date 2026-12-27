@@ -114,10 +114,16 @@ def d20_test(state: GameState, dice: Dice, bonus: int | list[tuple[str, int]], a
     whose = f"{ch.name}: " if state.acting == "partner" else ""  # (the partner's roll: the player makes it too)
     waited = _wait_for_roll(whose + label + (f" · DC {target}" if target is not None and not attack else ""), stakes)
     r = dice.roll(expr, adv)
+
+    def landed(r: Roll) -> Roll:  # (the die on screen shows this roll before anything rerolls it, or asks to)
+        if on_d20:
+            on_d20(r.natural, _passes(r, target, attack) if target is not None else None)
+        return r
     if r.natural == 1 and ch.species_data.get("luck"):
+        landed(r)
         r = dice.roll(expr, adv)
         notes.append("🍀 Luck: rerolled a 1")
-    if target is not None and ch.heroic_inspiration and not _passes(r, target, attack) and (
+    if target is not None and ch.heroic_inspiration and not _passes(landed(r), target, attack) and (
             ch.inspiration_armed or _offer_reroll(
                 f"{label}\nRolled {r.detail()} vs {'AC' if attack else 'DC'} {target}\n"
                 f"{stakes or ('If it stands, you miss.' if attack else 'If it stands, you fail.')}")):
@@ -126,7 +132,7 @@ def d20_test(state: GameState, dice: Dice, bonus: int | list[tuple[str, int]], a
         ch.heroic_inspiration = ch.inspiration_armed = False
         notes.append(f"{INSPIRED} (was {old})")
     blade = next((k for k, d, _ in ch.magic_items() if d.get("luck")), None)
-    if (target is not None and blade and not _passes(r, target, attack) and ch.charges_left(blade, "luck")
+    if (target is not None and blade and not _passes(landed(r), target, attack) and ch.charges_left(blade, "luck")
             and not rules.cannot_act(ch.conditions)
             and choose("🍀 Luck Blade", f"{label}\nRolled {r.detail()} vs {'AC' if attack else 'DC'} {target}\n"
                        f"{stakes or ('If it stands, you miss.' if attack else 'If it stands, you fail.')}\n"
@@ -137,7 +143,7 @@ def d20_test(state: GameState, dice: Dice, bonus: int | list[tuple[str, int]], a
         r = dice.roll(expr, adv)
         notes.append(f"🍀 Luck Blade: rerolled (was {old})")
     luck_left = ch.uses_left(LUCK)  # Fiend Patron (level 6): add 1d10 to a failed check or save
-    if (target is not None and not attack and not _passes(r, target, attack) and luck_left
+    if (target is not None and not attack and not _passes(landed(r), target, attack) and luck_left
             and choose("😈 Dark One's Own Luck", f"{label}\nRolled {r.detail()} vs DC {target}\n"
                        f"{stakes or 'If it stands, you fail.'}\nCall on your patron to add 1d10? "
                        f"({luck_left} left today)", ["Add 1d10", "Let it stand"], default=1) == 0):
