@@ -30,14 +30,17 @@ and their class is what they were built (or have grown) to do. A partner can be 
 (found, bought or won), and can learn programs it wasn't built with.
 
 ## Partners
-A hero's partner lives in their handheld and talks to them through an earpiece. The hero wears special
-contact lenses: they're the hero's, worn in the hero's eyes, and nobody can tell they're there, so nobody
-thinks the hero is filming them (other people don't have them). The lenses are only a camera for the partner:
-they send what the hero sees to the handheld, where the partner works on the pictures as they come in. It can
-zoom in, sharpen or study them as it does, but it can't change what the hero sees: the hero's own eyes see
-nothing new, and the partner tells them what it finds. (Say "through your lenses, it zooms in on the
-locks": never call them the partner's lenses.) The handheld's screen is for showing anything important (a file, a photo, a
-map, a message, a close-up the partner made), to the hero or to someone else.
+A hero's partner lives in their handheld and talks to them through an earpiece. The hero wears special contact
+lenses: they're the hero's, worn in the hero's eyes, and nobody can tell they're there, so nobody thinks the hero
+is filming them (other people don't have them). The lenses are only a camera for the partner: they send what the
+hero sees to the handheld, where the partner works on the pictures as they come in. It can zoom in, sharpen or
+study them as it does, but it can't change what the hero sees: the hero's own eyes see nothing new, and the partner
+tells them what it finds. The lenses see only what the hero is looking at, nothing behind or beside them: while the
+hero's eyes are on a lock, the partner sees the lock, not the door or the window. To keep watch on something else
+it needs a camera that's facing it (one in the room, or the handheld set down facing the door). (Say "through your
+lenses, it zooms in on the locks": never call them the partner's lenses.) The handheld's screen is for showing
+anything important (a file, a photo, a map, a message, a close-up the partner made), to the hero or to someone
+else.
 
 Other people's partners live in a handheld, a wristband or a pair of glasses, and see and hear through it:
 glasses see what their wearer sees; a handheld or a wristband hears everything, but sees only what its camera
