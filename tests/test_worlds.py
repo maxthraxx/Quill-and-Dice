@@ -383,3 +383,22 @@ def test_a_description_must_name_something_the_game_has(tmp_path):
     (folder / "gear.md").write_text("# Gear\n\n## Descriptions\n- Flying Toaster: it flies.\n- Dagger:\n")
     w, problems = worlds.read(folder)
     assert len(problems) == 2 and "Flying Toaster" in problems[0] and not w.descriptions
+
+
+def test_a_game_going_gets_its_settings_newest_names_when_it_loads():
+    """Found in a playtest: a game begun before Solace Bay had swaps and city names kept the old copy for good."""
+    shutil.copytree(Path("quill/data/settings/Solace Bay"), worlds.FOLDER / "Solace Bay")
+    world, _ = worlds.read(worlds.FOLDER / "Solace Bay")
+    s = GameState(premade("rogue"))
+    s.world = dict(world.as_saved(), swaps={}, renames=world.as_saved()["renames"][:5])  # (an old copy)
+    worlds.use(s)
+    assert s.world["swaps"] and len(s.world["renames"]) == len(world.renames)
+    assert naming.shown("shortbow") != "shortbow"
+    kept = dict(s.world, title="Another Bay", swaps={})  # (a setting with another title now: not this game's)
+    s.world = kept
+    worlds.use(s)
+    assert s.world is kept
+    shutil.rmtree(worlds.FOLDER / "Solace Bay")  # (and one that's gone: the game keeps its copy)
+    worlds.use(s)
+    assert s.world is kept
+    naming.use(None)

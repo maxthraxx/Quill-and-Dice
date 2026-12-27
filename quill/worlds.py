@@ -1083,8 +1083,28 @@ def begin(state: GameState, world: World | None) -> None:
 
 
 def use(state: GameState) -> None:
-    """Show this game in its own world's names (on loading or switching to it)."""
+    """Show this game in its own world's names (on loading or switching to it). A game keeps a copy of its setting
+    from the day it began, so first the setting is read again from the settings folder: without that, an update to
+    the setting (new names, swaps, descriptions) would never reach a game already going. One that's gone, has a
+    new title or has problems now keeps the copy."""
+    fresh = _read_again(state.world)
+    if fresh is not None:
+        state.world = fresh
     naming.use(state.world)
+
+
+def _read_again(saved: dict | None) -> dict | None:
+    """The game's setting as it is in the settings folder now (as GameState.world), or None to keep the copy."""
+    name = Path(str((saved or {}).get("folder") or "")).name  # (only a folder in the settings folder)
+    if not name or not (FOLDER / name).is_dir():
+        return None
+    try:
+        world, problems = read(FOLDER / name)
+    except Exception:  # noqa: BLE001 - a setting that can't be read again keeps the game's own copy
+        return None
+    if world is None or problems or world.title != saved.get("title"):
+        return None
+    return world.as_saved()
 
 
 def gm_text(state: GameState) -> str:
