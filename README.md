@@ -56,6 +56,8 @@ be talked into things. So the GM never touches the numbers:
 - **Mysteries add up.** When the GM decides a secret (who's really behind it, where the thing really is), it
   writes it in a hidden notebook that the game keeps and shows it every turn, so the answer can't drift partway
   through the story. You never see the notebook.
+- **You get a notebook too.** Press **F4** or type `/notes` to write down clues, names and hunches. Your notes are
+  saved with your hero, and only you can see them: the GM never reads them.
 
 ## The rules
 

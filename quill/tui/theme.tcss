@@ -60,7 +60,9 @@ ProgressBar Bar { width: 30; }
 #quick { height: 1; padding: 0 1; color: #565f89; }
 Input { background: #13141f; border: round #7aa2f7; }
 #backstory { height: 7; background: #13141f; border: round #7aa2f7; }
-#backstory-count { text-align: right; }
+#backstory-count, #notes-count { text-align: right; }
+#choice.notes { width: 96; }
+#notes { height: 24; max-height: 70vh; background: #13141f; border: round #7aa2f7; }
 Input:focus { border: round #bb9af7; }
 Footer { background: #1a1b26; }
 
@@ -75,7 +77,7 @@ RerollPrompt { align: center middle; background: #0f111a 60%; }
 .turn-title { color: #9ece6a; }
 .turn-cmds { padding: 0 0 0 2; color: #a9b1d6; }
 
-ChoicePrompt, KeyPrompt, LocalPrompt, NamePrompt, BackstoryPrompt, PronounPrompt, ModelPrompt {
+ChoicePrompt, KeyPrompt, LocalPrompt, NamePrompt, BackstoryPrompt, PronounPrompt, ModelPrompt, NotesPrompt {
     align: center middle; background: #0f111a 60%;
 }
 #choice {

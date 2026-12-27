@@ -76,7 +76,14 @@ from ..gm_gemini import check_key as gemini_check_key
 from ..gm_gemini import key_source as gemini_key_source
 from ..gm_gemini import save_tier as gemini_save_tier
 from ..rules import titled
-from ..state import OLD_SAVE_DIR, SAVE_DIR, GameState, move_old_saves, save_path_for
+from ..state import (
+    NOTES_MAX,
+    OLD_SAVE_DIR,
+    SAVE_DIR,
+    GameState,
+    move_old_saves,
+    save_path_for,
+)
 
 PEOPLE_SHOWN = 6  # people listed in the side panel (/people lists them all, with why)
 ICONS = {"weapon": "⚔", "armor": "🛡", "shield": "🛡", "consumable": "🧪", "throwable": "🏺", "scroll": "📜",
@@ -663,6 +670,48 @@ class BackstoryPrompt(ModalScreen[str | None]):
             self.dismiss(None)
 
 
+class NotesPrompt(ModalScreen[str | None]):
+    """/notes or F4: the player's own notes, in a big box to type in freely (Enter is a new line). Esc saves and
+    closes. Only the player sees them: the GM never does."""
+
+    def __init__(self, text: str = ""):
+        super().__init__()
+        self.text = text
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="choice", classes="notes"):
+            yield Static("[b #e0af68]📝 Your notes[/]  [dim]Only you can see these: the GM never reads them.[/dim]")
+            yield TextArea(self.text, id="notes", soft_wrap=True, show_line_numbers=False,
+                           placeholder="Clues, names, places, hunches... e.g. The miller lied about the night of "
+                                       "the fire. Ask the ferryman about the lantern.")
+            yield Static("", id="notes-count")
+            yield Static("[dim]Type anything · Enter starts a new line · Esc saves and closes[/dim]")
+
+    def on_mount(self) -> None:
+        self._count()
+        box = self.query_one("#notes", TextArea)
+        box.focus()
+        box.move_cursor(box.document.end)  # (ready to add to the end)
+
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        self._count()
+
+    def _count(self) -> None:
+        n = len(self.query_one("#notes", TextArea).text.rstrip())
+        style = "#f7768e" if n > NOTES_MAX else "dim"
+        self.query_one("#notes-count", Static).update(f"[{style}]{n}/{NOTES_MAX} characters[/]")
+
+    def on_key(self, event) -> None:
+        if event.key == "escape":
+            event.stop()
+            text = self.query_one("#notes", TextArea).text.rstrip()
+            if len(text) > NOTES_MAX:
+                self.app.notify(f"That's {len(text)} characters: cut it down to {NOTES_MAX} to save it.",
+                                severity="warning")
+            else:
+                self.dismiss(text)
+
+
 class PronounPrompt(ModalScreen[str | None]):
     """Type the hero's own pronouns (xe/xem). Enter goes on, Esc goes back to the choices."""
 
@@ -937,6 +986,7 @@ class DungeonApp(App):
         ("ctrl+s", "save", "Save"),
         ("f1", "help", "Help"),
         ("f3", "partner", "Partner"),
+        ("f4", "notes", "Notes"),
         ("ctrl+q", "quit", "Quit"),
     ]
 
@@ -1489,6 +1539,14 @@ class DungeonApp(App):
         line = event.value.strip()
         event.input.value = ""
         if not line:
+            return
+        if line.split()[0].lower() in ("/notes", "/note"):  # (even while the GM is talking: nothing to wait for)
+            if line.split()[1:]:
+                self.show_events(commands.c_notes(self.state, self.dice, line.split(None, 1)[1]).events)
+                if not self.busy:
+                    self.state.save()
+            else:
+                self.action_notes()
             return
         if self.busy:
             event.input.value = line
@@ -2269,6 +2327,20 @@ class DungeonApp(App):
 
     def action_help(self) -> None:
         self.run_command("/help")
+
+    def action_notes(self) -> None:
+        """F4 (or /notes): the player's own notes, in their panel. It opens even while the GM is talking, so a
+        clue can be written down as it's heard; only over the game itself, not over another popup."""
+        if len(self.screen_stack) > 1:
+            return
+        def closed(text: str | None) -> None:
+            if text is None or text == self.state.notes:
+                return
+            self.state.notes = text
+            if not self.busy:  # (while the GM is talking, its own save at the end of the reply keeps them)
+                self.state.save()
+            self.notify("📝 Notes saved.")
+        self.push_screen(NotesPrompt(self.state.notes), closed)
 
     def action_save(self) -> None:
         path = self.state.save()

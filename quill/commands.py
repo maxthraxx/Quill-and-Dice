@@ -28,7 +28,7 @@ from .data import spells as S
 from .dice import Dice, DiceError, signed
 from .events import Event, error, info
 from .rules import titled
-from .state import GameState, order_text
+from .state import NOTES_MAX, GameState, order_text
 
 
 @dataclass
@@ -58,6 +58,7 @@ HELP = _JUST_SAY + """: "I sneak up and shoot the goblin", "I ask the innkeeper 
   [b #7aa2f7]/abilities[/]             Your six abilities, what each is for, and how the numbers work
   [b #7aa2f7]/skills[/]                Your skills and their bonuses
   [b #7aa2f7]/quests[/]                Your quests, with a short diary of what's happened on each
+  [b #7aa2f7]/notes[/]                 Your own notes, only for you   [dim](F4; /notes <a line> adds one)[/dim]
   [b #7aa2f7]/story[/]                 Your setting and story, and how it ends   [dim](picked with a new hero)[/dim]
   [b #7aa2f7]/features[/]              What each of your powers does, and the uses left   [dim](/features second wind uses one)[/dim]
 {spell_lines}  [b #7aa2f7]/people[/]                How the people you've met feel about you, and why
@@ -1283,6 +1284,21 @@ def c_abilities(state, dice, arg):
     return Outcome([Event("system", "\n".join(lines))])
 
 
+def c_notes(state, dice, arg):
+    """/notes <a line>: add it to the player's own notes, which only they see (/notes alone, or F4, opens them in
+    the app). The line isn't repeated on screen: the story log can be sent to a GM as a recap, and notes never are."""
+    line = " ".join(arg.split())
+    if not line:
+        return Outcome([info("📝 Your notes open in their own panel: press [b]F4[/b], or type [b #7aa2f7]/notes[/] "
+                             "on its own. [b #7aa2f7]/notes <a line>[/] adds a line.")])
+    notes = (state.notes.rstrip() + "\n" if state.notes.strip() else "") + line
+    if len(notes) > NOTES_MAX:
+        return Outcome([error(f"Your notes are full ({NOTES_MAX} characters): open them with F4 and tidy them up "
+                              "first.")])
+    state.notes = notes
+    return Outcome([info("📝 Added to your notes. Only you can see them: F4 opens them.")])
+
+
 QUEST_ICONS = {"active": ("◆", "b"), "completed": ("✅", "dim"), "failed": ("❌", "dim")}
 
 
@@ -1489,7 +1505,7 @@ COMMANDS = {
     "abilities": c_abilities, "quests": c_quests, "attune": c_attune, "unattune": c_unattune, "order": c_order,
     "party": c_party, "ready": c_ready, "control": c_control, "story": c_story, "partner": c_partner,
     "hack": c_hack, "install": c_install, "reload": c_reload, "step": c_step, "assist": c_assist,
-    "eject": c_eject, "ride": c_ride, "send": c_send,
+    "eject": c_eject, "ride": c_ride, "send": c_send, "notes": c_notes,
 }
 # Commands that work on a companion's turn that the player is playing (with the look-ups while rolling).
 PLAYING = {"attack", "end", "ready", "order", "party", "control", "people", "help"}
@@ -1498,10 +1514,11 @@ WHILE_ROLLING = {"help", "party", "order", "story", "partner", "roll", "check", 
                  "pronouns", "backstory",
                  "inventory",
                  "skills", "abilities", "quests", "rules", "inspiration",
-                 "settings"}
+                 "settings", "notes"}
 ALIASES = {"r": "roll", "a": "attack", "c": "cast", "h": "help", "?": "help",
            "inv": "inventory", "i": "inventory", "idea": "ideas", "skill": "skills",
            "ability": "abilities", "stats": "abilities", "quest": "quests", "diary": "quests", "e": "end", "rule": "rules",
            "m": "move", "approach": "move", "back": "retreat", "remove": "unequip", "takeoff": "unequip",
            "f": "features", "inspire": "inspiration", "breakfree": "escape", "drink": "use", "read": "use",
-           "prepare": "swap", "orders": "order", "tell": "order", "companions": "party", "companion": "party"}
+           "prepare": "swap", "orders": "order", "tell": "order", "companions": "party", "companion": "party",
+           "note": "notes"}

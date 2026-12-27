@@ -31,6 +31,7 @@ def _data_dir() -> Path:
     return Path(user_data_dir("quill-and-dice", appauthor=False))
 
 
+NOTES_MAX = 5000  # characters in the player's notes (/notes): a couple of pages
 GIVEN = ".examples-given"  # (in a settings or stories folder: the examples it has had, one name a line)
 
 
@@ -353,6 +354,7 @@ class GameState:
     # The GM's hidden notebook (notebook.py): secrets it has decided, as {"name", "answer", "revealed"}, so a
     # mystery it makes up stays the same. Sent to the GM every turn, never shown to the player.
     secrets: list = field(default_factory=list)
+    notes: str = ""  # the player's own notes (/notes): saved with the hero, never sent to the GM
     systems: dict = field(default_factory=dict)  # what's been hacked: name -> its security and how far in (hacking)
     # The hero's partner, in a setting that has them: a second hero, made with the first, who levels with them. Out
     # of a save, `character` is whoever the player is acting as (the sheet on screen): acting is "hero" or
@@ -617,7 +619,7 @@ class GameState:
             "last_long_rest": self.last_long_rest, "cover": self.cover, "in_water": self.in_water,
             "former_companions": self.former_companions, "replies": self.replies, "xp_awards": self.xp_awards,
             "treasure": self.treasure, "story": self.story, "world": self.world, "systems": self.systems,
-            "secrets": self.secrets,
+            "secrets": self.secrets, "notes": self.notes,
         }
 
     @classmethod
@@ -652,7 +654,7 @@ class GameState:
             treasure=[e for e in d.get("treasure") or [] if isinstance(e, list) and len(e) == 3
                       and all(isinstance(x, int | float) and not isinstance(x, bool) for x in e)],
             story=_story(d.get("story")), world=_world(d.get("world")), systems=_systems(d.get("systems")),
-            secrets=_secrets(d.get("secrets")),
+            secrets=_secrets(d.get("secrets")), notes=d["notes"][:NOTES_MAX] if isinstance(d.get("notes"), str) else "",
             partner=Character.from_dict(d["partner"]) if isinstance(d.get("partner"), dict) else None,
         )
         for entry in st.log:  # older saves have emoji the game no longer uses (NEWER_EMOJI)
