@@ -25,8 +25,10 @@ Quill & Dice takes all of that away, so you can learn by playing:
 
 - **No group needed.** Play on your own, whenever you like, for as long as you like. Your game saves itself.
 - **No pressure.** Nobody is waiting on you. Take your time, try things out, and ask as many questions as you want.
-- **No rulebook first.** The game rolls the dice and does the maths. The GM explains a rule in a sentence when it
-  first matters, and a tips panel shows a hint that fits what's happening.
+- **No rulebook first.** The game does the maths. The GM explains a rule in a sentence when it first matters,
+  and a tips panel shows a hint that fits what's happening.
+- **You roll your own dice.** When your hero needs a roll, a die waits in the story: press Ctrl+R, and it spins
+  and lands on your number, green for a success and red for a failure.
 - **Just say what you do.** Type it in your own words, like "I sneak up and shoot the goblin", and the GM takes
   it from there.
 
@@ -43,7 +45,8 @@ At a real table you trust the GM not to fudge the dice. Here the GM is an AI, an
 be talked into things. So the GM never touches the numbers:
 
 - **The game does every roll and every sum**, on your computer: attacks, damage, HP, spell slots, gold, XP and
-  every monster's turn.
+  every monster's turn. When the roll is yours, you press the key (Ctrl+R), but the game still picks the number,
+  fairly.
 - **The GM can only ask the game to do things**, through a small set of actions, such as *ask for a DC 13
   Perception check* or *start a fight with two goblins*. The game carries them out, within limits: no fight far
   beyond what your hero can survive, no mountain of loot in one go.
@@ -306,6 +309,7 @@ value, then restart the game. If something in the file is wrong, the game still 
 | `openrouter_model` | `deepseek/deepseek-v4-flash` | any OpenRouter model that can use tools, e.g. `"anthropic/claude-sonnet-5.5"` (`/switchgm` sets it) |
 | `local_url`, `local_model` | `http://localhost:11434/v1`, none | where your local model runs and its name (experimental; `/local` sets both) |
 | `saves` | your own saves folder (see Playing) | any folder |
+| `dice` | `"on roll"` | how the die in the story moves: `"always"` (its numbers keep changing while it waits) or `"still"` (no spinning) |
 | `update_check` | `true` | `false` stops the check for new versions |
 | `dev` | `false` | `true` turns on `/gm`, a developer command for calling the GM's actions by hand |
 
