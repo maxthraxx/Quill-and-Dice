@@ -25,6 +25,10 @@ def saves(tmp_path, monkeypatch):
     return folder
 
 
+def shown_die(app):
+    return "\n".join(str(app.query_one(f"#die-{part}").render()) for part in ("face", "words"))
+
+
 def waiting():
     s = GameState(premade("rogue"), location="Mill")
     s.pending_roll = dict(CHECK)
@@ -37,6 +41,18 @@ def test_the_die_says_what_the_roll_is():
     assert die_label(save) == "Wisdom saving throw · DC 14 · with Advantage"
     assert die_label({"stat": "STR", "kind": "check", "dc": 10, "adv": -1}) == ("Strength check · DC 10 · with "
                                                                                  "Disadvantage")
+    assert die_label({**CHECK, "whose": "Pixel"}) == "Wisdom (Insight) check · Pixel rolls · DC 12"
+
+
+def test_the_waiting_die_says_how_to_roll_and_what_for(saves):
+    s = GameState(premade("rogue"), location="Mill")
+    s.pending_roll = {**CHECK, "reason": "is the miller lying?"}
+    s.save()
+    app, seen = DungeonApp(), []
+    run(app, [check(lambda a: seen.append((shown_die(a), str(a.query_one("#quick").render()))))])
+    die, quick = seen[0]
+    assert "press Ctrl+R to roll" in die and "/check" in die and "is the miller lying?" in die
+    assert "Ctrl+R" not in quick and "Insight" not in quick  # (only the die says it)
 
 
 @pytest.mark.parametrize("mode", ["on roll", "always", "still"])
@@ -54,7 +70,7 @@ def test_the_die_lands_on_the_real_roll_and_keeps_its_colour(saves, monkeypatch,
 
     run(app, [watch, keys("ctrl+r"), check(lambda a: seen.append(a.die.get("phase"))),
               lambda app, pilot: pilot.pause(1.2), check(lambda a: seen.append(dict(a.die))),
-              check(lambda a: seen.append(str(a.query_one("#die").render())))])
+              check(lambda a: seen.append(shown_die(a)))])
     spins, phase, landed, shown = seen
     assert (spins > 1) == (mode == "always")
     assert phase == ("landed" if mode == "still" else "rolling")

@@ -871,15 +871,11 @@ def _request_roll(state, dice, a):
     state.pending_roll = {"kind": kind, "stat": stat, "dc": int(a["dc"]), "reason": a.get("reason", ""),
                           "adv": adv, "on_fail": a.get("on_fail")}
     if state.acting == "partner":  # (the partner makes this roll, whoever the player is playing when they roll it)
-        state.pending_roll["who"] = "partner"
-    cmd = "/check" if kind == "check" else "/save"
-    label = rules.stat_label(*rules.resolve_stat(stat)) if kind == "check" else stat
-    article = "an" if label[:1].lower() in "aeiou" else "a"
-    whose = f" from {escape(state.character.name)}" if state.acting == "partner" else ""
-    asks = f"🎲 [b #e0af68]The GM asks for {article} {label} {kind}{whose}[/]"
-    return [Event("system", f"{asks} (DC {a['dc']}) · {a.get('reason', '')}"
-                            f"{' · ' + escape(swayed) if swayed else ''}\n   [dim]Press Ctrl+R or type {cmd} to roll.[/dim]",
-                  "Waiting for the player to roll" + (f" ({swayed})" if swayed else "") + replaced)]
+        state.pending_roll.update(who="partner", whose=state.character.name)
+    if swayed:
+        state.pending_roll["swayed"] = swayed
+    # (nothing in the story: the die on screen shows the roll, and what it's for, until the player rolls it)
+    return [Event("system", "", "Waiting for the player to roll" + (f" ({swayed})" if swayed else "") + replaced)]
 
 
 def _cancel_roll(state, dice, a):

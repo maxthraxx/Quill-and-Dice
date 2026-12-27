@@ -1054,7 +1054,9 @@ class DungeonApp(App):
                 log = StoryLog(id="story")
                 log.border_title = "The Story"
                 yield log
-                yield Static("", id="die")
+                with Horizontal(id="die"):  # (the die, and beside it what the roll is and how to make it)
+                    yield Static("", id="die-face")
+                    yield Static("", id="die-words")
                 yield Static("", id="quick")
                 yield Input(placeholder="What do you do?  (or /help for commands)")
             yield SidePanel(self.state)
@@ -2308,10 +2310,7 @@ class DungeonApp(App):
             return
         quick = self.query_one("#quick", Static)
         if s.pending_roll:
-            p = s.pending_roll
-            edge = {1: " with Advantage", -1: " with Disadvantage"}.get(p.get("adv", 0), "")
-            quick.update(f"[b #e0af68]🎲 Roll {titled(p['stat'])} {p['kind']} (DC {p['dc']}){edge}[/]  "
-                         "[dim]press Ctrl+R[/dim]")
+            quick.update(quick_bar(bool(s.encounter)))  # (the die above says what to roll, and how)
             if self.die.get("phase") not in ("waiting", "rolling"):
                 self.die = {"phase": "waiting", "face": None}
         else:
@@ -2324,16 +2323,15 @@ class DungeonApp(App):
     ROLL_TIME = 0.9  # seconds the die spins before the roll is made and shown
 
     def _show_die(self) -> None:
-        box = self.query_one("#die", Static)
         d, p = self.die, self.state.pending_roll
-        box.display = bool(d)
+        self.query_one("#die").display = bool(d)
         if not d:
             self._die_timer.pause()
             return
         mode = settings.get("dice") or "on roll"
         spinning = d["phase"] == "rolling" or (d["phase"] == "waiting" and mode == "always")
         (self._die_timer.resume if spinning else self._die_timer.pause)()
-        face = d.get("face")
+        face, why = d.get("face"), ""
         if d["phase"] == "landed":
             colour = {True: "#9ece6a", False: "#f7768e"}.get(d.get("ok"), "#c0caf5")
             word = {True: "SUCCESS", False: "FAIL"}.get(d.get("ok"), "")
@@ -2341,12 +2339,18 @@ class DungeonApp(App):
         else:
             colour = "#e0af68"
             label = d["label"] = die_label(p) if p else d.get("label", "")
-            hint = "[dim]rolling…[/dim]" if d["phase"] == "rolling" else "[dim]press Ctrl+R to roll[/dim]"
+            kind = p["kind"] if p else ""
+            why = " · ".join(escape(naming.in_text(str(t))) for t in (p.get("reason"), p.get("swayed")) if t
+                             ) if p else ""
+            typed = "/save" if kind == "save" else "/check"
+            hint = ("[dim]rolling…[/dim]" if d["phase"] == "rolling"
+                    else f"[#e0af68]press Ctrl+R to roll[/] [dim](or type {typed})[/dim]")
             if not spinning:
                 face = None
         shown = f"{face:>2}" if face else " ?"
-        box.update(f"[{colour}]╭──────╮[/]\n[{colour}]│  [b]{shown}[/b]  │[/]  [b]{escape(naming.in_text(label))}[/b]"
-                   f"\n[{colour}]╰──────╯[/]  {hint}")
+        self.query_one("#die-face", Static).update(f"[{colour}]╭──────╮\n│  [b]{shown}[/b]  │\n╰──────╯[/]")
+        self.query_one("#die-words", Static).update(f"[b]{escape(naming.in_text(label))}[/b]\n{hint}"
+                                                    + (f"\n[dim]{why}[/dim]" if why else ""))
 
     def _die_tick(self) -> None:
         """A new face while the die spins: quick at first, then slower, and when the time's up, the real roll."""
@@ -2450,7 +2454,8 @@ def die_label(p: dict) -> str:
         name = titled(stat)
     kind = "saving throw" if p["kind"] == "save" else "check"
     edge = {1: " · with Advantage", -1: " · with Disadvantage"}.get(p.get("adv", 0), "")
-    return f"{name} {kind} · DC {p['dc']}{edge}"
+    whose = f" · {p['whose']} rolls" if p.get("whose") else ""
+    return f"{name} {kind}{whose} · DC {p['dc']}{edge}"
 
 
 START_LOCATION = "The road to Millbrook"
