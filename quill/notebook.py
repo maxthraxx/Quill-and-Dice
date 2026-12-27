@@ -16,13 +16,28 @@ from .state import GameState
 OPEN_MAX = 10  # secrets not yet found out, at most (the notebook is in every turn's state: it stays short)
 REVEALED_KEPT = 5  # found-out ones kept after that, newest last (older ones are in the story itself by then)
 NAME_MAX = 80
-ANSWER_MAX = 300
-DETAIL_MAX = 150
+ANSWER_MAX = 500  # letters (the GM is told; a longer one ends at its last full sentence, and the GM is told so)
+DETAIL_MAX = 200
 TOTAL_MAX = ANSWER_MAX + 2 * (DETAIL_MAX + 1)  # an answer with two full details, each after a space
 
 
 def _plain(text) -> str:
     return " ".join(str(text or "").split())
+
+
+def _fit(text: str, most: int) -> tuple[str, bool]:
+    """The text, cut to at most this many letters at its last full sentence (or word) if it's longer, and
+    whether it was cut."""
+    if len(text) <= most:
+        return text, False
+    part = text[:most + 1]
+    end = max(part.rfind(". "), part.rfind("! "), part.rfind("? "))
+    return (part[:end + 1] if end >= most // 2 else part[:part.rfind(" ")] if " " in part else text[:most]), True
+
+
+def _cut(text: str, cut: bool, then: str = "add what's missing with action add, in a sentence") -> str:
+    """What the GM is told when its words were too long."""
+    return f" It was too long, so it ends at \"...{text[-40:].strip()}\": {then}." if cut else ""
 
 
 def _key(name: str) -> str:
@@ -44,7 +59,7 @@ def gm_action(state: GameState, a: dict) -> list[Event]:
         raise ValueError("give the secret a short name (like \"who took the lens\")")
     mine = find(state, name)
     if action == "keep":
-        answer = _plain(a.get("answer"))[:ANSWER_MAX]
+        answer, cut = _fit(_plain(a.get("answer")), ANSWER_MAX)
         if not answer:
             raise ValueError("give the secret's answer: what's really true, in a sentence or two")
         if mine:
@@ -54,18 +69,20 @@ def gm_action(state: GameState, a: dict) -> list[Event]:
             raise ValueError(f"your notebook has {OPEN_MAX} secrets the player hasn't found yet: mark one revealed "
                              "(found out, or no longer part of the story) before keeping another")
         state.secrets.append({"name": name, "answer": answer, "revealed": False})
-        return [info("", f"Kept in your notebook: {name}. It's true from now on: let your clues point to it.")]
+        return [info("", f"Kept in your notebook: {name}. It's true from now on: let your clues point to it."
+                         + _cut(answer, cut))]
     if not mine:
         raise ValueError("nothing in your notebook has that name: use one as it's written in YOUR NOTEBOOK in "
                          "<state>, or keep a new secret with action keep")
     if action == "add":
-        detail = _plain(a.get("answer"))[:DETAIL_MAX]
+        detail, cut = _fit(_plain(a.get("answer")), DETAIL_MAX)
         if not detail:
             raise ValueError("give the detail to add, in the answer")
         if len(mine["answer"]) + len(detail) + 1 > TOTAL_MAX:
             raise ValueError("that secret is as long as it can be: keep the rest in the story itself")
         mine["answer"] = mine["answer"].rstrip() + " " + detail
-        return [info("", f"Added to your secret {mine['name']}. The rest of it stays as written.")]
+        return [info("", f"Added to your secret {mine['name']}. The rest of it stays as written."
+                         + _cut(detail, cut, "the rest belongs in the story itself"))]
     if action == "revealed":
         if mine["revealed"]:
             return [info("", f"{mine['name']} is marked as found out already.")]

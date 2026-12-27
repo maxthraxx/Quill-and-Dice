@@ -635,8 +635,8 @@ TOOLS: list[dict] = [
             "action": {"type": "string", "enum": ["keep", "add", "revealed"]},
             "name": {"type": "string", "description": "A short name for the secret, like \"who took the lens\". "
                                                       "add and revealed: as it's written in YOUR NOTEBOOK."},
-            "answer": {"type": "string", "description": "keep: what's really true, in a sentence or two. add: "
-                                                        "the detail to add."},
+            "answer": {"type": "string", "description": "keep: what's really true, in a few sentences (at "
+                                                        "most 500 letters). add: the detail to add (at most 200)."},
         }, "required": ["action", "name"]},
     },
     {

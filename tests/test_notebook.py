@@ -65,7 +65,10 @@ def test_the_notebook_stays_short():
     s = GameState(premade())
     for n in range(notebook.OPEN_MAX):
         assert not secret(s, action="keep", name=f"secret {n}", answer="x" * 1000)[0].startswith("error:")
-    assert all(len(x["answer"]) == notebook.ANSWER_MAX for x in s.secrets)
+    assert all(len(x["answer"]) == notebook.ANSWER_MAX for x in s.secrets)  # (one long word: cut where it must)
+    long = "The keeper's son took the lens to pay a gambling debt, and hid it in the boathouse. " * 8
+    told, _ = secret(s, action="keep", name="secret 0", answer=long)  # (refused: the name's taken)
+    assert told.startswith("error:")
     full, _ = secret(s, action="keep", name="one too many", answer="x")
     assert full.startswith("error:") and "mark one revealed" in full
     secret(s, action="add", name="secret 0", answer="y" * 1000)
@@ -77,6 +80,17 @@ def test_the_notebook_stays_short():
         secret(s, action="revealed", name=f"secret {n}")
     assert [x["name"] for x in s.secrets] == [f"secret {n}" for n in range(5, 10)]
     assert not secret(s, action="keep", name="one too many", answer="x")[0].startswith("error:")
+
+
+def test_a_long_secret_ends_at_a_full_sentence_and_the_gm_is_told():
+    s = GameState(premade())
+    one = "The keeper's son took the lens to pay a gambling debt, and hid it in the boathouse."
+    told, _ = secret(s, action="keep", name="lens", answer=" ".join([one] * 8))
+    kept = s.secrets[0]["answer"]
+    assert len(kept) <= notebook.ANSWER_MAX and kept.endswith("boathouse.") and kept.startswith(one)
+    assert "too long" in told and "action add" in told
+    told, _ = secret(s, action="keep", name="short", answer=one)
+    assert "too long" not in told and s.secrets[1]["answer"] == one
 
 
 def test_the_gm_is_told_to_keep_its_secrets_and_the_recap_keeps_their_clues():
