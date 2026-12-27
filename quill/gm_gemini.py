@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 
-from . import gm_tools, settings
+from . import gm_tools, notebook, settings
 from .dice import Dice
 from .events import Event, untagged
 from .gm import (
@@ -402,7 +402,7 @@ class GeminiGameMaster:
         if len(starts) < COMPACT_TURNS:
             return
         cut = starts[-KEEP_TURNS]
-        prompt = recap_prompt(self.state.story_summary, _transcript(history[:cut]))
+        prompt = recap_prompt(self.state.story_summary, _transcript(history[:cut]), notebook.gm_text(self.state))
         recap = next(filter(None, (self._recap_with(model, prompt)  # (Flash-Lite, or the GM's own if it won't do)
                                    for model in dict.fromkeys((RECAP_MODEL, self.current)))), None)
         if not recap:

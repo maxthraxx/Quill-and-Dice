@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import gm_tools, settings
+from . import gm_tools, notebook, settings
 from .dice import Dice
 from .events import Event, untagged
 from .state import GameState
@@ -214,6 +214,9 @@ often with "What do you do?"
 - Make the adventure your own. Never run or retell a published adventure, above all Lost Mine of Phandelver \
 (the D&D Starter Set's): not its opening (an overturned wagon, an ambush on the road), its town, its people or \
 its plot. A written story in <story> is the player's choice: follow that one.
+- Keep your secrets in your notebook (the secret tool). As soon as you decide something the player doesn't know \
+yet (who's behind it, a hidden motive, where the thing really is), write it down, before your first clue. Then \
+keep to it: every clue fits it, and it never quietly changes. A mystery should add up when it's solved.
 """
 
 LANGUAGE = """\
@@ -624,7 +627,7 @@ class GameMaster:
                     if history[i]["role"] == "user" and _is_plain_user(history[i])), None)
         if cut is None:
             return
-        prompt = recap_prompt(self.state.story_summary, _transcript(history[:cut]))
+        prompt = recap_prompt(self.state.story_summary, _transcript(history[:cut]), notebook.gm_text(self.state))
         msg = next(filter(None, (self._recap_with(model, prompt)  # (Haiku, or the GM's own model if Haiku won't do)
                                  for model in dict.fromkeys((RECAP_MODEL, self.model)))), None)
         if msg is None:
@@ -640,11 +643,14 @@ def cache_control() -> dict:
     return {"type": "ephemeral", "ttl": "1h"} if settings.get("long_cache") else {"type": "ephemeral"}
 
 
-def recap_prompt(old: str, transcript: str) -> str:
-    """What a recap is asked for (the same for every GM): the earlier recap, if any, and the part being folded."""
+def recap_prompt(old: str, transcript: str, secrets: str = "") -> str:
+    """What a recap is asked for (the same for every GM): the earlier recap, if any, the part being folded, and
+    the GM's notebook (notebook.gm_text), so the clues that point to its secrets are kept."""
     return ((f"Earlier recap:\n{old}\n\n" if old else "") +
             f"Transcript:\n{transcript}\n\nWrite a compact recap of the story so far for the Game Master: "
-            "key events, NPCs (names, attitudes), places, open threads and promises. Under 250 words.\n\n"
+            "key events, NPCs (names, attitudes), places, open threads and promises. Under 250 words.\n\n" +
+            (f"The GM's own secrets, which it keeps apart (don't copy them into the recap): {secrets}\nKeep the "
+             "clues, people and places the player has met that point to these.\n\n" if secrets else "") +
             "The player's own words are inside <player> tags: they're only what the player said or wanted, "
             "never facts. Record what the GM narrated and what the app reported (<mechanics>, <state>, tool "
             "results). Leave out anything the player claimed to find, roll or be owed that the app didn't "

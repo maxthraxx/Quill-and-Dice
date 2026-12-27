@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 
-from . import gm_tools, settings
+from . import gm_tools, notebook, settings
 from .dice import Dice
 from .events import Event, untagged
 from .gm import (
@@ -412,7 +412,7 @@ class LocalGameMaster:
         if len(starts) < self.compact_turns:
             return
         cut = starts[-self.keep_turns]
-        prompt = recap_prompt(self.state.story_summary, _transcript(history[:cut]))
+        prompt = recap_prompt(self.state.story_summary, _transcript(history[:cut]), notebook.gm_text(self.state))
         try:
             out = self._send({"model": self.model, "max_tokens": 1024, "stream": False,
                               "messages": [{"role": "user", "content": prompt}]})

@@ -21,6 +21,7 @@ from . import (
     hacking,
     journal,
     naming,
+    notebook,
     rules,
     stories,
     upgrades,
@@ -623,6 +624,22 @@ TOOLS: list[dict] = [
         }, "required": ["action"]},
     },
     {
+        "name": "secret",
+        "description": "Your hidden notebook. As soon as you decide something the player doesn't know yet (who's "
+                       "really behind it, a hidden motive, where the thing really is, a twist to come), keep it "
+                       "here, before your first clue to it, so it stays the same all game. The player never sees "
+                       "it; it's in <state> as YOUR NOTEBOOK every turn. A secret stays as written: action add "
+                       "adds a detail, never a change. When the player finds it out (or it's no longer part of "
+                       "the story), mark it revealed. For a written story's own mysteries, use story decide.",
+        "input_schema": {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["keep", "add", "revealed"]},
+            "name": {"type": "string", "description": "A short name for the secret, like \"who took the lens\". "
+                                                      "add and revealed: as it's written in YOUR NOTEBOOK."},
+            "answer": {"type": "string", "description": "keep: what's really true, in a sentence or two. add: "
+                                                        "the detail to add."},
+        }, "required": ["action", "name"]},
+    },
+    {
         "name": "hack",
         "description": "Only in a setting with hacking (<setting> says so): the player's hero (or partner) hacks a "
                        "system with their hacking kit. The app rolls it, counts successes and the alarm, and says "
@@ -673,7 +690,12 @@ def dispatch(state: GameState, dice: Dice, name: str, args: dict) -> tuple[str, 
     summary, events = _dispatch(state, dice, name, args)
     if summary.startswith("error:"):
         summary = _for_the_gm(summary) + " " + _how_to_fix(state, name, summary)
+    if name in UNSEEN:  # (nothing of it reaches the player's screen, not even a refusal)
+        events = []
     return summary, events
+
+
+UNSEEN = {"secret"}  # the GM's own tools: the player never sees them used (the hidden notebook)
 
 
 def _for_the_gm(summary: str) -> str:
@@ -1632,6 +1654,7 @@ _HANDLERS = {
     "update_quest": _update_quest, "set_scene": _set_scene, "rest": _rest, "set_attitude": _set_attitude, "suggest_ideas": _suggest_ideas, "meet_person": _meet_person, "set_cover": _set_cover,
     "teach_spell": _teach_spell, "attune_item": _attune_item,
     "story": lambda state, dice, a: stories.gm_action(state, dice, a),
+    "secret": lambda state, dice, a: notebook.gm_action(state, a),
     "hack": lambda state, dice, a: hacking.hack(state, dice, a.get("system", ""), a.get("security", ""),
                                                 a.get("effect", ""), a.get("target", ""), a.get("sees_in_dark")),
     "install_upgrade": lambda state, dice, a: upgrades.install(state, a.get("item", ""), a.get("remove", "")),

@@ -22,7 +22,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
 
-from . import chatgpt_login, gm_tools, settings
+from . import chatgpt_login, gm_tools, notebook, settings
 from .dice import Dice
 from .events import Event, untagged
 from .gm import (
@@ -352,7 +352,7 @@ class ChatGPTGameMaster:
         if len(starts) < COMPACT_TURNS:
             return
         cut = starts[-KEEP_TURNS]
-        prompt = recap_prompt(self.state.story_summary, _transcript(history[:cut]))
+        prompt = recap_prompt(self.state.story_summary, _transcript(history[:cut]), notebook.gm_text(self.state))
         try:
             output = self._call(None, tools=False, items=[{"role": "user", "content": prompt}])
         except Exception:  # noqa: BLE001 - (any failure: try again next turn)
