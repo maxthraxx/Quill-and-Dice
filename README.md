@@ -156,17 +156,6 @@ systems take several rolls, and each failure raises the alarm. In a fight a hack
 over a turret, and a partner can take over a drone or a robot and fight through it (`/ride`). Worlds with
 **modern guns** have handguns, rifles and shotguns: each holds a few shots, and `/reload` is a Bonus Action.
 
-## Magic items
-
-Treasure can include magic items: potions, rings, cloaks, wands, staffs, weapons, and stranger things like a
-figurine that turns into a lion or a deck of cards that can change your life. Just say what you do with one ("I
-drink the potion", "I wave the wand at the ogre"), or use `/use` and the item's name. `/inventory` shows what each
-of yours does.
-
-Some items only work once you're **attuned** to them: you spend an hour with the item, outside a fight, and
-then its magic is yours. You can be attuned to three at a time (`/attune` lists them). A few items are **cursed**:
-once attuned, you can't let them go until the curse is lifted.
-
 ## Stuck?
 
 Forgot what something means? Type `/help` or `/rules` and the thing, for example `/rules advantage`, `/rules prone` or
