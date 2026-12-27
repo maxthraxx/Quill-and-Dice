@@ -321,6 +321,23 @@ _COMMANDS = re.compile(r"(?<![\w/])/(spells|cast)(?![\w-])(\[/[^\]]*\])?( *)")  
 # end, as in /help's "[b]/spells[/]  ")
 
 
+MONEY_WORDS = {"gp", "sp", "cp", "pp", "ep", "gold", "silver", "copper", "platinum", "electrum", "coin", "coins",
+               "gold piece", "gold pieces", "silver piece", "silver pieces", "copper piece", "copper pieces",
+               "gold coin", "gold coins", "silver coin", "silver coins", "copper coin", "copper coins", "money", "cash"}
+
+
+def is_money(name: str) -> bool:
+    """Whether a name is money rather than a thing: "gold pieces", or a world's own coins ("Credits", "1 Crown")."""
+    low = re.sub(r"^\d[\d,]*\s*", "", name.strip().lower())  # ("50 credits")
+    if low in MONEY_WORDS:
+        return True
+    for coin in _MONEY.values():
+        c = coin.lower()
+        if low in (c, c[:-1] if c.endswith("s") else c + "s", c[:-3] + "y" if c.endswith("ies") else c):
+            return True
+    return False
+
+
 def money(text: str) -> str:
     """Coins in the world's own names: "20 gp" -> "20 Crowns" ("1 Crown" for one, if the name ends in s)."""
     if not _MONEY:

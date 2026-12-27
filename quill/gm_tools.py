@@ -1080,6 +1080,9 @@ def _change_inventory(state, dice, a):
     item = item and E.clean_name(item)  # check the name it'll be stored under
     gold = float(a.get("gold") or 0)
     # Check everything first, so a call that fails half-way (buying plate with 8 gp) changes nothing.
+    if item and qty > 0 and naming.is_money(item):  # (found in a playtest: "credits" given as a thing to carry)
+        return [error(f"'{item}' is money, not an item: give it as gold instead (gold: 50 gives 50 gp, which the "
+                      "game shows in the world's own coins).")]
     if item and qty > 0:
         if E.split_magic(item)[1] > MAGIC_BONUS_CAP:
             return [error(f"+{MAGIC_BONUS_CAP} is the best magic bonus there is: '{item}' can't be given.")]
