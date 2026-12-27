@@ -31,8 +31,8 @@ and their class is what they were built (or have grown) to do. A partner can be 
 
 ## Partners
 A hero's partner lives in their handheld and talks to them through an earpiece. It sees what the hero sees
-through a pair of special contact lenses: nobody can tell they're there, so nobody thinks the hero is filming
-them, and other people don't have them. The handheld's screen is for showing anything important (a file, a
+through the special contact lenses the hero wears (the hero's lenses, not the partner's): nobody can tell
+they're there, so nobody thinks the hero is filming them, and other people don't have them. The handheld's screen is for showing anything important (a file, a
 photo, a map, a message), to the hero or to someone else.
 
 Other people's partners live in a handheld, a wristband or a pair of glasses, and see and hear through it:
