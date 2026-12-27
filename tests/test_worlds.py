@@ -402,3 +402,20 @@ def test_a_game_going_gets_its_settings_newest_names_when_it_loads():
     worlds.use(s)
     assert s.world is kept
     naming.use(None)
+
+
+def test_a_game_going_gets_an_updated_example_setting_without_a_new_game(monkeypatch, tmp_path):
+    """The settings folder took an update's changed example only when a new game began: a game going kept the old."""
+    examples = tmp_path / "examples"
+    shutil.copytree(Path("quill/data/settings/Solace Bay"), examples / "Solace Bay")
+    monkeypatch.setattr(worlds, "EXAMPLES", examples)
+    worlds.make_folder()  # (the player's copy, as an older game put it there)
+    world, _ = worlds.read(worlds.FOLDER / "Solace Bay")
+    s = GameState(premade("rogue"))
+    s.world = world.as_saved()
+    page = examples / "Solace Bay" / "world.md"  # (an update changes the example)
+    page.write_text(page.read_text().replace("## Tone", "A new line from an update.\n\n## Tone"))
+    worlds.use(s)
+    assert "A new line from an update." in s.world["guide"]
+    assert "A new line from an update." in (worlds.FOLDER / "Solace Bay" / "world.md").read_text()
+    naming.use(None)

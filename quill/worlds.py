@@ -1096,6 +1096,8 @@ def use(state: GameState) -> None:
 def _read_again(saved: dict | None) -> dict | None:
     """The game's setting as it is in the settings folder now (as GameState.world), or None to keep the copy."""
     name = Path(str((saved or {}).get("folder") or "")).name  # (only a folder in the settings folder)
+    if name:
+        make_folder()  # (an example setting an update changed is put in first, unless the player has edited it)
     if not name or not (FOLDER / name).is_dir():
         return None
     try:
