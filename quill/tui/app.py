@@ -1059,6 +1059,8 @@ class DungeonApp(App):
         # "rolling" (spinning), "landed" (on the roll: face, ok); {} when there's none.
         self.die: dict = {}
         self._die_view: DieView | None = None  # (the die in the story that this is about)
+        self._go: threading.Event | None = None  # (a roll in the middle of something waits for Ctrl+R: set to go on)
+        self._quick_was = None  # (what the bar under the story said before a roll waited)
         self._landing = False  # (the roll the GM asked for is being made: the die lands on it)
         # First time here (no saves): Thalia is a stand-in until the player picks a hero.
         self.unreadable: list[str] = []
@@ -1106,6 +1108,7 @@ class DungeonApp(App):
         actions.ask_reroll = self.ask_reroll
         actions.ask_choice = self.ask_choice
         actions.on_d20 = self._d20_rolled
+        actions.ask_roll = self.ask_roll
         self._die_timer = self.set_interval(0.05, self._die_tick, pause=True)
         # Closing the terminal window (SIGHUP) or being told to stop (SIGTERM) quits like pressing quit: a popup
         # takes its "no" answer and the command finishes and saves, so it can't undo a bad roll.
@@ -1566,6 +1569,8 @@ class DungeonApp(App):
             actions.ask_reroll = None
         if actions.ask_choice == self.ask_choice:
             actions.ask_choice = None
+        if actions.ask_roll == self.ask_roll:
+            actions.ask_roll = None
         self.gm.close()
 
     def ask_reroll(self, what: str) -> bool:
@@ -1575,6 +1580,41 @@ class DungeonApp(App):
     def ask_choice(self, title: str, body: str, options: list[str]) -> int | None:
         """Ask the player to pick an option (spend a feature, push an enemy...)."""
         return self._ask(ChoicePrompt(title, body, options), None)
+
+    def ask_roll(self, label: str, stakes: str) -> bool:
+        """actions.ask_roll, from a worker: one of the hero's rolls waits for the player to make it (Ctrl+R), as a
+        die in the story. If the app closes first, the roll is made anyway, as quitting at a popup answers it."""
+        if threading.current_thread() is threading.main_thread():
+            return False
+        go = threading.Event()
+        self.call_from_thread(self._roll_waits, label, stakes, go)
+        while not go.wait(0.25):
+            if not self.is_running:
+                return False
+        return True
+
+    def _roll_waits(self, label: str, stakes: str, go: threading.Event) -> None:
+        self._gm_finish_block()  # (the GM's words after it go below the die)
+        self._landing = False
+        if self._die_view is not None and self.die.get("phase") == "waiting" and self.state.pending_roll:
+            old, self._die_view, self.die = self._die_view, None, {}  # (the GM's check waits: it comes back after
+            self.state.log[:] = [e for e in self.state.log if e is not old.entry]  # this one, below it)
+            old.remove()
+        self._new_die(f"🎲 {escape(label)}", label, stakes)
+        self.die = {"phase": "waiting", "face": None}
+        self._go = go
+        quick = self.query_one("#quick", Static)
+        self._quick_was = quick.render()  # (what it said: the GM thinking, say; it says that again after)
+        quick.update("[#e0af68]● Waiting for your roll…[/]")
+        self._show_die()
+
+    def _release_roll(self) -> None:
+        """The player rolled the die that was waiting in the middle of something: it goes on, and lands."""
+        go, self._go = self._go, None
+        if go is not None:
+            self._landing = True
+            self.query_one("#quick", Static).update(self._quick_was)
+            go.set()
 
     def _ask(self, screen: ModalScreen, fallback):
         """Show a question and wait for the answer. Called from a worker thread (commands and the GM run
@@ -1666,11 +1706,13 @@ class DungeonApp(App):
     @work(thread=True, exclusive=True, group="command")
     def _command_worker(self, line: str) -> None:
         # Off the UI thread, so a roll can stop and ask about Heroic Inspiration.
+        actions.TYPED[0] = True  # (the player typed it, or pressed its key: its own rolls are made at once)
         try:
             outcome = commands.handle(self.state, self.dice, line)
         except Exception as e:  # noqa: BLE001 - one bad command must never close the whole game
             outcome = commands.Outcome([error(unexpected(e))])
         finally:
+            actions.TYPED[0] = False
             self._to_screen(setattr, self, "busy", False)
         self._to_screen(self._command_done, outcome)
 
@@ -2287,6 +2329,7 @@ class DungeonApp(App):
                  opening: bool = False) -> None:
         self._gm_finish_block()
         self.quiet_turn = False
+        self._landing = False
         if result.error and result.unheard:
             self.held_mechanics = mechanics + self.held_mechanics  # not delivered; sent with the next turn
         self.busy = False
@@ -2362,9 +2405,10 @@ class DungeonApp(App):
             return
         quick = self.query_one("#quick", Static)
         quick.update(quick_bar(bool(s.encounter)))  # (a roll waiting is the die's to say, in the story)
-        if s.pending_roll and self._die_view is None:  # (an older save, from before the die)
-            self._new_die(f"🎲 {die_label(s.pending_roll)}")
-        elif not s.pending_roll and self.die.get("phase") in ("waiting", "rolling") and self._die_view is not None:
+        waits = self.die.get("phase") in ("waiting", "rolling")
+        if s.pending_roll and (self._die_view is None or not waits):  # (an older save, from before the die; or
+            self._new_die(f"🎲 {die_label(s.pending_roll)}")  # another roll came first: it waits below that)
+        elif not s.pending_roll and waits and self._die_view is not None and self._go is None:
             view, self.die, self._die_view = self._die_view, {}, None
             view.draw()  # (the roll was cancelled: "not rolled")
         self._show_die()
@@ -2372,19 +2416,22 @@ class DungeonApp(App):
     # ── The die on screen ───────────────────────────────────────────────────
     ROLL_TIME = 0.9  # seconds the die spins before the roll is made and shown
 
-    def _new_die(self, text: str) -> None:
-        """The GM asks for a roll: a die in the story, where the request was made, waiting for Ctrl+R."""
+    def _new_die(self, text: str, label: str | None = None, why: str = "") -> None:
+        """A roll to make: a die in the story, where it was asked for, waiting for Ctrl+R. Without a label, it's
+        the roll the GM asked for (pending_roll)."""
         if self._die_view is not None and self.die.get("phase") != "landed":  # (asked again, or something else)
             old, self._die_view = self._die_view, None
             old.draw()
-        p = self.state.pending_roll
+        p = None if label else self.state.pending_roll
         self.state.add_log("die", text)
         entry = self.state.log[-1]
-        if p:
+        if label:
+            entry["die"] = {"label": naming.in_text(label), "why": naming.in_text(why)}
+        elif p:
             why = " · ".join(naming.in_text(str(t)) for t in (p.get("reason"), p.get("swayed")) if t)
             entry["die"] = {"label": naming.in_text(die_label(p)), "why": why}
         self._die_view = self.query_one(StoryLog).add_die(entry)
-        self.die = {"phase": "waiting", "face": None} if p else {}
+        self.die = {"phase": "waiting", "face": None} if p or label else {}
         self._show_die()
 
     def _show_die(self) -> None:
@@ -2408,7 +2455,7 @@ class DungeonApp(App):
             if gone >= self.ROLL_TIME:
                 d["phase"] = "waiting"  # (until the roll lands: _d20_rolled)
                 self._die_timer.pause()
-                self._make_roll()
+                (self._release_roll if self._go is not None else self._make_roll)()
                 return
             if now < d.get("next", 0):
                 return
@@ -2440,6 +2487,15 @@ class DungeonApp(App):
 
     # ── Key actions ─────────────────────────────────────────────────────────
     def action_roll(self) -> None:
+        if self._go is not None:  # (a roll in the middle of something: the GM's turn, or a monster's)
+            if self.die.get("phase") == "rolling":
+                return
+            if (settings.get("dice") or "on roll") == "still":
+                self._release_roll()
+                return
+            self.die = {"phase": "rolling", "start": time.monotonic(), "face": self.die.get("face")}
+            self._show_die()
+            return
         p = self.state.pending_roll
         if p:
             if self.busy or self.die.get("phase") == "rolling":

@@ -38,6 +38,11 @@ def start(state, dice: Dice, kind: str, payload) -> bool:
     return True
 
 
+def replaying() -> bool:
+    """A cut-off command is being played again (nothing waits for the player then)."""
+    return _replaying
+
+
 def finish() -> None:
     """The command finished (its result is saved the usual way)."""
     global _active

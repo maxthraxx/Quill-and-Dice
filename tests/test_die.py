@@ -117,3 +117,73 @@ def test_the_spinning_die_never_uses_the_games_dice(saves, monkeypatch):
     before = rng.getstate()
     run(app, [lambda app, pilot: pilot.pause(0.8)])  # (spinning the whole time)
     assert rng.getstate() == before and app.state.pending_roll
+
+
+def test_the_heros_rolls_wait_for_the_player_unless_they_typed_them(monkeypatch):
+    from quill import actions
+    asked, landed = [], []
+    monkeypatch.setattr(actions, "ask_roll", lambda label, stakes: asked.append(label) or True)
+    monkeypatch.setattr(actions, "on_d20", lambda face, ok: landed.append((face, ok)))
+    s = GameState(premade("rogue"))
+    _, ok = actions.saving_throw(s, Dice(random.Random(3)), "DEX", 12)
+    assert asked == ["Dexterity save · DC 12"] and landed[0][1] == ok  # (it waited, then landed on the roll)
+    monkeypatch.setattr(actions, "TYPED", [True])  # (a command the player typed: its rolls are made at once)
+    actions.saving_throw(s, Dice(random.Random(3)), "DEX", 12)
+    assert len(asked) == 1
+
+
+def test_a_turn_ending_is_not_the_players_typing(monkeypatch):
+    from quill import actions, combat
+    seen = []
+    monkeypatch.setattr(actions, "TYPED", [True])  # (they typed /end)
+    monkeypatch.setattr(combat, "_end_turn", lambda s, d: seen.append(actions.TYPED[0]) or [])
+    combat.end_turn(GameState(premade("rogue")), Dice())
+    assert seen == [False] and actions.TYPED == [True]  # (a save against a monster then waits for the player)
+
+
+@pytest.mark.parametrize("mode", ["on roll", "still"])
+def test_a_roll_in_the_middle_of_the_gms_turn_waits_in_the_story_for_ctrl_r(saves, monkeypatch, mode):
+    import threading
+
+    from quill import actions
+    monkeypatch.setenv("QUILL_DICE", mode)
+    s = GameState(premade("rogue"), location="Mill")
+    s.save()
+    app, seen, done = DungeonApp(dice=Dice(random.Random(4))), [], []
+
+    async def gm_rolls(app, pilot):  # (as a GM tool does, in its worker: a hack, an attack, a save...)
+        threading.Thread(target=lambda: done.append(actions.saving_throw(app.state, app.dice, "DEX", 12)),
+                         daemon=True).start()
+        await pilot.pause(0.5)
+    run(app, [gm_rolls, check(lambda a: seen.append((shown_die(a), bool(done)))),
+              check(lambda a: seen.append(str(a.query_one("#quick").render()))), keys("ctrl+r"),
+              lambda app, pilot: pilot.pause(1.3), check(lambda a: seen.append((shown_die(a), bool(done)))),
+              check(lambda a: seen.append(str(a.query_one("#quick").render())))])
+    (waiting, rolled_yet), bar, (landed, rolled), bar_after = seen
+    assert "Dexterity save · DC 12" in waiting and "press Ctrl+R to roll" in waiting and not rolled_yet
+    assert "Waiting for your roll" in bar and "Waiting" not in bar_after
+    events, ok = done[0]
+    face = int(events[0].text.split("1d20 [")[1].split("]")[0])
+    assert rolled and ("SUCCESS" if ok else "FAIL") in landed and f"{face:>2}" in landed
+
+
+def test_the_gms_check_waits_below_a_roll_that_came_in_between(saves):
+    import threading
+
+    from quill import actions
+    waiting()  # (the GM asked for an Insight check...)
+    app, seen, done = DungeonApp(dice=Dice(random.Random(4))), [], []
+
+    async def gm_rolls(app, pilot):  # (...and then a save came first)
+        threading.Thread(target=lambda: done.append(actions.saving_throw(app.state, app.dice, "DEX", 12)),
+                         daemon=True).start()
+        await pilot.pause(0.5)
+
+    def look(a):
+        a.refresh_panels()
+        seen.append((shown_die(a, -2), shown_die(a), [e for e in a.state.log if e["kind"] == "die"]))
+    run(app, [gm_rolls, keys("ctrl+r"), lambda app, pilot: pilot.pause(1.3), check(look)])
+    save, check_die, dice_lines = seen[0]
+    assert done and "Dexterity save" in save and ("SUCCESS" in save or "FAIL" in save)
+    assert "Insight" in check_die and "press Ctrl+R to roll" in check_die and app.state.pending_roll
+    assert [e["die"]["label"][:9] for e in dice_lines] == ["Dexterity", "Wisdom (I"]  # (moved, not doubled)

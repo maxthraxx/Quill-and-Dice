@@ -30,6 +30,14 @@ on_d20: Callable[[int | None, bool | None], None] | None = None
 # without it, choose() uses its default.
 ask_choice: Callable[[str, str, list[str]], int | None] | None = None
 
+# Waits for the player to make one of their hero's d20 rolls themselves (Ctrl+R): called with which roll it is
+# and what failing means, before it's rolled. Returns True once they have (False: it wasn't waited for). The TUI
+# sets this; without it, rolls are made at once.
+ask_roll: Callable[[str, str], bool] | None = None
+# A command the player typed is running: the rolls it makes are made at once (typing it was making them). A
+# turn that ends and the monsters' turns that follow aren't the player's typing (combat sets this back).
+TYPED = [False]
+
 
 def choose(title: str, body: str, options: list[str], default: int = 0) -> int:
     """Let the player decide a one-off choice (spend a feature, push an enemy...). Returns an option index."""
@@ -42,6 +50,17 @@ def choose(title: str, body: str, options: list[str], default: int = 0) -> int:
         return default
     journal.answered(pick)
     return pick if isinstance(pick, int) and 0 <= pick < len(options) else default
+
+
+def _wait_for_roll(label: str, stakes: str) -> bool:
+    """The player makes this roll themselves: wait for them (ask_roll). True if it waited."""
+    if ask_roll is None or TYPED[0] or journal.replaying():
+        return False
+    journal.before_popup()  # (as at a popup: killing the app here keeps the dice already rolled)
+    try:
+        return bool(ask_roll(label, stakes))
+    except Exception:  # noqa: BLE001 - a die that can't be shown must never break the game
+        return False
 
 
 def roll(state: GameState, dice: Dice, expr: str, adv: int = 0) -> list[Event]:
@@ -92,6 +111,8 @@ def d20_test(state: GameState, dice: Dice, bonus: int | list[tuple[str, int]], a
     if "foresight" in ch.effects or (save and ch.concentration == "holy aura"):
         adv = rules.combine(adv, 1)
         notes.append("Foresight" if "foresight" in ch.effects else "Holy Aura")
+    whose = f"{ch.name}: " if state.acting == "partner" else ""  # (the partner's roll: the player makes it too)
+    waited = _wait_for_roll(whose + label + (f" · DC {target}" if target is not None and not attack else ""), stakes)
     r = dice.roll(expr, adv)
     if r.natural == 1 and ch.species_data.get("luck"):
         r = dice.roll(expr, adv)
@@ -126,6 +147,8 @@ def d20_test(state: GameState, dice: Dice, bonus: int | list[tuple[str, int]], a
         notes.append(f"😈 Dark One's Own Luck +{luck.total}")
     if ch.exhaustion:
         notes.append(f"exhaustion −{2 * ch.exhaustion}")
+    if waited and on_d20:  # (the die the player rolled lands on it; a check or save lands again, exactly, after)
+        on_d20(r.natural, _passes(r, target, attack) if target is not None else None)
     return r, notes
 
 

@@ -101,7 +101,8 @@ def _partner_joins(state: GameState, dice: Dice, enc: Encounter, surprise: str) 
     was, state.encounter = state.encounter, enc  # (act_as swaps the fight's fields: it needs the fight)
     with state.acting_as("partner"):
         partner.spell_swaps = 0
-        r, notes = d20_test(state, dice, partner.initiative_parts(), rules.combine(*sources), bless=False)
+        r, notes = d20_test(state, dice, partner.initiative_parts(), rules.combine(*sources), bless=False,
+                            label=f"{partner.name}'s initiative (who goes first)")
     state.encounter = was
     enc.combatants.append(Combatant(id="partner", name=partner.name, initiative=r.total, dex_mod=partner.initiative,
                                     is_player=True))
@@ -249,7 +250,8 @@ def start_combat(state: GameState, dice: Dice, enemies: list[dict], surprise: st
                    1 if ch.cls == "barbarian" and ch.level >= 7 else 0,  # Feral Instinct
                    1 if ch.item_adv("initiative") else 0,  # (a Rod of Alertness)
                    ch.armor_penalty("DEX")]
-        r, notes = d20_test(state, dice, ch.initiative_parts(), rules.combine(*sources), bless=False)
+        r, notes = d20_test(state, dice, ch.initiative_parts(), rules.combine(*sources), bless=False,
+                            label="Initiative (who goes first)")
         enc.combatants.append(Combatant(id="player", name=ch.name, initiative=r.total,
                                         dex_mod=ch.initiative, is_player=True))
         surprised = " [dim](surprised!)[/dim]" if surprise == "player_surprised" else ""
@@ -782,6 +784,16 @@ def _lured(state: GameState) -> list[Event]:
 
 
 def end_turn(state: GameState, dice: Dice) -> list[Event]:
+    """The hero's turn ends: the rest of the round, and the start of their next turn. Rolls the hero makes in it
+    (a save against a monster, a death save) wait for the player, even when they typed /end."""
+    was, actions.TYPED[0] = actions.TYPED[0], False
+    try:
+        return _end_turn(state, dice)
+    finally:
+        actions.TYPED[0] = was
+
+
+def _end_turn(state: GameState, dice: Dice) -> list[Event]:
     enc = state.encounter
     if not enc:
         return [error("You're not in combat.")]
@@ -849,7 +861,16 @@ def _flag(state: GameState, m: Combatant, name: str, until: str) -> None:
 # ── Monster turns ───────────────────────────────────────────────────────────
 
 def monster_turn(state: GameState, dice: Dice, m: Combatant) -> list[Event]:
-    """One enemy's turn. Close enemies fight hand to hand; far ones shoot, or close in."""
+    """One enemy's turn. Close enemies fight hand to hand; far ones shoot, or close in. (A save the hero makes in
+    it waits for the player.)"""
+    was, actions.TYPED[0] = actions.TYPED[0], False
+    try:
+        return _monster_turn(state, dice, m)
+    finally:
+        actions.TYPED[0] = was
+
+
+def _monster_turn(state: GameState, dice: Dice, m: Combatant) -> list[Event]:
     ch = state.character
     m.reaction_used = "slow" in m.flags or "confused" in m.flags  # (Slow, Confusion: no reactions)
     if state.encounter.marked_by == m.id and "mark_lasts" not in m.flags:  # (a worg's mark lasts until the start
