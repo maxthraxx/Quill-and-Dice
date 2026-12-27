@@ -187,3 +187,46 @@ def test_the_gms_check_waits_below_a_roll_that_came_in_between(saves):
     assert done and "Dexterity save" in save and ("SUCCESS" in save or "FAIL" in save)
     assert "Insight" in check_die and "press Ctrl+R to roll" in check_die and app.state.pending_roll
     assert [e["die"]["label"][:9] for e in dice_lines] == ["Dexterity", "Wisdom (I"]  # (moved, not doubled)
+
+
+def test_the_die_for_a_roll_the_gm_asks_for_goes_after_its_words(saves):
+    """Found in a playtest: the GM asked for the roll before it was done talking, so its die came first."""
+    from quill.gm import TurnResult
+    from tests.test_tui import type_command
+
+    class AsksFirst:
+        online = started = True
+        label = "Test GM"
+
+        def __init__(self, state, dice):
+            self.state, self.dice = state, dice
+
+        def turn(self, text, mechanics=None, on_text=None, on_events=None, on_text_start=None, **_):
+            if mechanics:  # (the roll's result: a word, and that's all)
+                return TurnResult(text="It fails.")
+            _, events = gm_tools.dispatch(self.state, self.dice, "request_roll", {"kind": "check", "stat": "insight",
+                                                                                 "dc": 12, "reason": "is he lying?"})
+            on_events(events)
+            on_text_start and on_text_start()
+            on_text("The miller won't meet your eye.")
+            return TurnResult(text="The miller won't meet your eye.")
+
+        def cost(self):
+            return None
+
+        def close(self):
+            pass
+
+    s = GameState(premade("rogue"), location="Mill")
+    s.save()
+    app, seen = DungeonApp(dice=Dice(random.Random(4))), []
+    app.gm = AsksFirst(app.state, app.dice)
+
+    def order(a):
+        seen.append([("die" if isinstance(w, DieView) else "gm" if w.has_class("msg-gm") else "other")
+                     for w in a.query_one("#story").children][-2:])
+    run(app, [type_command("I watch the miller."), lambda app, pilot: pilot.pause(0.5), check(order),
+              keys("ctrl+r"), lambda app, pilot: pilot.pause(1.5)])
+    assert seen[0] == ["gm", "die"]  # (its words, then the die)
+    kinds = [e["kind"] for e in app.state.log]
+    assert kinds[kinds.index("die") - 1] == "gm" and kinds[kinds.index("die") + 1] == "roll"  # (then the result)

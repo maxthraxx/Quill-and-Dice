@@ -1061,6 +1061,8 @@ class DungeonApp(App):
         self._die_view: DieView | None = None  # (the die in the story that this is about)
         self._go: threading.Event | None = None  # (a roll in the middle of something waits for Ctrl+R: set to go on)
         self._quick_was = None  # (what the bar under the story said before a roll waited)
+        self._gm_turn = False  # (the GM is taking its turn)
+        self._die_later: str | None = None  # (a roll the GM asked for in its turn: its die goes in after its words)
         self._landing = False  # (the roll the GM asked for is being made: the die lands on it)
         # First time here (no saves): Thalia is a stand-in until the player picks a hero.
         self.unreadable: list[str] = []
@@ -2279,6 +2281,7 @@ class DungeonApp(App):
         mechanics, self.held_mechanics = ([], self.held_mechanics) if keep_held else (self.held_mechanics, [])
         self.quiet_turn = keep_held  # (/ideas: the ideas show under the story, and any words the GM adds don't)
         self.busy = True
+        self._gm_turn = True
         inp = self.query_one(Input)
         inp.disabled = True
         self.query_one("#quick", Static).update("[#bb9af7]● The GM is thinking…[/]")
@@ -2330,6 +2333,9 @@ class DungeonApp(App):
         self._gm_finish_block()
         self.quiet_turn = False
         self._landing = False
+        later, self._die_later, self._gm_turn = self._die_later, None, False
+        if later and self.state.pending_roll:  # (after all the GM said, above the roll's result to come)
+            self._new_die(later)
         if result.error and result.unheard:
             self.held_mechanics = mechanics + self.held_mechanics  # not delivered; sent with the next turn
         self.busy = False
@@ -2380,6 +2386,9 @@ class DungeonApp(App):
 
     def show(self, kind: str, text: str) -> None:
         text = naming.in_text(text)  # (in a setting, its names: "20 gp" shows as "20 Crowns")
+        if kind == "die" and self._gm_turn:  # (the GM often asks before it's done talking: the die goes after)
+            self._die_later = text
+            return
         if kind == "die":
             self._new_die(text)
             return
