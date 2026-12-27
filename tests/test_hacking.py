@@ -206,9 +206,11 @@ def test_partners_install_upgrades_into_a_few_slots(tmp_path, monkeypatch):
     out = commands.handle(s, Dice(), "/install skill module (athletics)")
     assert wisp.upgrades == ["skill module (stealth)", "skill module (athletics)"]
     assert any("removed, and gone" in e.text for e in out.events) and not hacking.trained(s, wisp)
-    s.hero.add_item("hacking module")
+    s.hero.add_item("hacking module")  # (Mara found it: she plugs it into the handheld Wisp lives in)
     out = gm_tools.dispatch(s, Dice(), "install_upgrade", {"item": "hacking module"})[1]  # (the GM: the partner's)
-    assert out[0].kind == "error" and "no upgrade file" in out[0].text  # (it's Mara's, not Wisp's)
+    assert out[-1].kind != "error" and "hacking module" in wisp.upgrades and not s.hero.find_item("hacking module")
+    out = gm_tools.dispatch(s, Dice(), "install_upgrade", {"item": "toughness module"})[1]
+    assert out[0].kind == "error" and "Neither" in out[0].text and "Mara" in out[0].text  # (in neither bag)
     with s.acting_as("hero"):
         assert upgrades.install(s, "hacking module")[0].kind == "error"  # (heroes aren't code)
     wisp.upgrades = ["junk", "hacking module", "skill module (nonsense)", "skill module (stealth)",

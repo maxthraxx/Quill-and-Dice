@@ -184,13 +184,20 @@ def install(state: GameState, name: str, remove: str = "") -> list[Event]:
     if state.acting != "partner" or not state.the_partner:
         return [error("Only a partner can be upgraded: they're code. (In a game with one, flip to them first: F3.)")]
     up = upgrade_of(name)
-    item = ch.find_item(name) if name else None
-    if not item and up:  # (the item is kept under its D&D name)
-        item = ch.find_item(label(*up)) or ch.find_item(_real(name))
-    if not up or not item:
-        have = [i.name for i in ch.inventory if upgrade_of(i.name)]
-        return [error(f"{ch.name} has no upgrade file called that." + (
-            f" They have: {', '.join(shown(h) for h in have)}." if have else ""))]
+    bags = [ch] + ([state.hero] if state.hero is not ch else [])  # (the hero carries it, and plugs it into the
+    holder, item = None, None  # handheld the partner lives in: from either bag)
+    for who in bags:
+        item = who.find_item(name) if name else None
+        if not item and up:  # (the item is kept under its D&D name)
+            item = who.find_item(label(*up)) or who.find_item(_real(name))
+        if item:
+            holder = who
+            break
+    if not up or not item or holder is None:
+        have = sorted({i.name for who in bags for i in who.inventory if upgrade_of(i.name)})
+        said = (f"Neither {' nor '.join(w.name for w in bags)} has an upgrade file called that." if len(bags) > 1
+                else f"{ch.name} has no upgrade file called that.")
+        return [error(said + (f" There's: {', '.join(shown(h) for h in have)}." if have else ""))]
     kind, what = up
     new = label(kind, what)
     if new in ch.upgrades:
@@ -212,7 +219,7 @@ def install(state: GameState, name: str, remove: str = "") -> list[Event]:
         _apply(ch, out, on=False)
         events.append(info(f"[dim]{escape(shown(out))} removed, and gone.[/dim]",
                            f"{ch.name}'s {out} upgrade removed (gone)"))
-    ch.remove_item(item.name, 1)
+    holder.remove_item(item.name, 1)
     ch.upgrades.append(new)
     _apply(ch, new, on=True)
     does = _does(ch, kind, what)
