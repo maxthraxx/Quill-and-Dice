@@ -53,6 +53,9 @@ be talked into things. So the GM never touches the numbers:
 - **People remember.** How each person you meet feels about you (Friendly, Indifferent or Hostile) is kept by
   the game, not left to the AI's memory, and it lasts until you give them a reason to change. Trying to win over
   a Friendly person gets Advantage; a Hostile one, Disadvantage. `/people` lists everyone you've met, and why.
+- **Mysteries add up.** When the GM decides a secret (who's really behind it, where the thing really is), it
+  writes it in a hidden notebook that the game keeps and shows it every turn, so the answer can't drift partway
+  through the story. You never see the notebook.
 
 ## The rules
 
