@@ -874,8 +874,15 @@ def _request_roll(state, dice, a):
         state.pending_roll.update(who="partner", whose=state.character.name)
     if swayed:
         state.pending_roll["swayed"] = swayed
-    # (nothing in the story: the die on screen shows the roll, and what it's for, until the player rolls it)
-    return [Event("system", "", "Waiting for the player to roll" + (f" ({swayed})" if swayed else "") + replaced)]
+    label = rules.stat_label(*rules.resolve_stat(stat)) if kind == "check" else stat
+    article = "an" if label[:1].lower() in "aeiou" else "a"
+    whose = f" from {escape(state.character.name)}" if state.acting == "partner" else ""
+    asks = f"🎲 [b #e0af68]The GM asks for {article} {label} {kind}{whose}[/]"
+    # (a "die" line: on screen it's the die, which waits for the roll and then lands on it; this text is for the
+    # save and anything else that reads the story as words)
+    return [Event("die", f"{asks} (DC {a['dc']}) · {a.get('reason', '')}"
+                         f"{' · ' + escape(swayed) if swayed else ''}",
+                  "Waiting for the player to roll" + (f" ({swayed})" if swayed else "") + replaced)]
 
 
 def _cancel_roll(state, dice, a):

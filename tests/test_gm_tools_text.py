@@ -7,10 +7,13 @@ from quill.state import GameState
 from tests.test_tactics import texts
 
 
-def test_a_roll_request_goes_to_the_die_not_the_story():
-    """The die on screen shows the roll the GM asked for, so the story doesn't say it again."""
-    s = GameState(premade("rogue"))
-    _, events = gm_tools.dispatch(s, Dice(), "request_roll",
-                                  {"kind": "check", "stat": "persuasion", "dc": 15, "reason": "to calm the guard"})
-    assert texts(events).strip() == "" and "Waiting for the player to roll" in events[-1].gm
-    assert s.pending_roll["stat"] == "persuasion" and s.pending_roll["reason"] == "to calm the guard"
+def test_a_roll_request_says_an_before_a_vowel():
+    """Found in a playtest: "The GM asks for a Intimidation check"."""
+    shown = {}
+    for stat in ("intimidation", "athletics", "persuasion"):
+        _, events = gm_tools.dispatch(GameState(premade("rogue")), Dice(), "request_roll",
+                                      {"kind": "check", "stat": stat, "dc": 15, "reason": "x"})
+        shown[stat] = texts(events)
+    assert "asks for an Intimidation check" in shown["intimidation"]
+    assert "asks for an Athletics check" in shown["athletics"]
+    assert "asks for a Persuasion check" in shown["persuasion"]

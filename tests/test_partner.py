@@ -9,7 +9,6 @@ from quill.character import premade
 from quill.dice import Dice
 from quill.gm import user_blocks
 from quill.state import GameState
-from quill.tui.app import die_label
 from tests.test_engine import Scripted
 from tests.test_worlds import MARCHES
 
@@ -122,9 +121,9 @@ def test_the_partner_levels_up_with_the_hero(tmp_path):
 
 def test_the_partner_makes_the_roll_the_gm_asks_them_for(tmp_path):
     s = pair(tmp_path)  # (Mara: INT 10; Wisp: INT 15 and a wizard's Arcana)
-    gm_tools.dispatch(s, Dice(), "request_roll", {"kind": "check", "stat": "arcana", "dc": 30,
-                                                  "who": "Wisp", "reason": "read the sigil"})
-    assert s.pending_roll["who"] == "partner" and "Wisp rolls" in die_label(s.pending_roll) and s.acting == "hero"
+    _, events = gm_tools.dispatch(s, Dice(), "request_roll", {"kind": "check", "stat": "arcana", "dc": 30,
+                                                              "who": "Wisp", "reason": "read the sigil"})
+    assert s.pending_roll["who"] == "partner" and "from Wisp" in events[0].text and s.acting == "hero"
     with s.acting_as("partner"):
         wisp_bonus = s.character.skill_bonus("arcana")
     out = commands.handle(s, Dice(Scripted([10])), "/check")

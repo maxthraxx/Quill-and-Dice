@@ -5,7 +5,6 @@ from quill.character import Character, build_character, premade
 from quill.data import monsters as M
 from quill.dice import Dice
 from quill.state import GameState
-from quill.tui.app import die_label
 from tests.test_engine import Scripted, game
 from tests.test_tactics import Recording, enemy, texts
 
@@ -420,9 +419,9 @@ def test_short_names_still_find_2024_monsters():
 
 def test_gm_skill_names_with_underscores_display_cleanly():
     s, d = game()
-    gm_tools.dispatch(s, d, "request_roll", {"kind": "check", "stat": "sleight_of_hand", "dc": 20,
-                                             "reason": "Wriggle free of the manacles"})
-    assert "Sleight of Hand) check" in die_label(s.pending_roll) and "_" not in die_label(s.pending_roll)
+    _, events = gm_tools.dispatch(s, d, "request_roll", {"kind": "check", "stat": "sleight_of_hand", "dc": 20,
+                                                          "reason": "Wriggle free of the manacles"})
+    assert "Sleight of Hand check" in events[0].text and "_" not in events[0].text
     assert s.pending_roll["stat"] == "sleight of hand"
 
 

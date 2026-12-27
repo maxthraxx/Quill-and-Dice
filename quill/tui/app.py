@@ -517,6 +517,13 @@ class StoryLog(VerticalScroll):
         self.mount(w)
         self.scroll_end(animate=False)
 
+    def add_die(self, entry: dict) -> DieView:
+        """A die for a roll the GM asked for, in the story where the request was made (entry: its line in the log)."""
+        w = DieView(entry)
+        self.mount(w)
+        self.scroll_end(animate=False)
+        return w
+
     def remove_said(self, state, text: str) -> None:
         """Take the player's last line back out of the story, if it's still the last thing in it (the GM never
         got it, and it goes back in the box to be sent again)."""
@@ -531,6 +538,41 @@ class StoryLog(VerticalScroll):
         self.mount(w)
         self.scroll_end(animate=False)
         return w
+
+
+class DieView(Horizontal):
+    """A die in the story for a roll the GM asked for: it waits for the roll, lands on it and keeps its colour. Its
+    line in the log keeps what it shows ("die": label, why, and once it's rolled, face and ok), for the save."""
+
+    def __init__(self, entry: dict):
+        super().__init__(classes="die")
+        self.entry = entry
+        self.face, self.words = Static("", classes="die-face"), Static("", classes="die-words")
+        self.draw()
+
+    def compose(self) -> ComposeResult:
+        yield self.face
+        yield self.words
+
+    def draw(self, live: dict | None = None) -> None:
+        """live: how the die is doing while it waits for this roll ({"phase": "waiting" or "rolling", "face": the
+        number it shows, or None}). Without it, the die shows how it landed, or that it was never rolled."""
+        d = self.entry.get("die") if isinstance(self.entry.get("die"), dict) else {}
+        label = str(d.get("label") or Text.from_markup(str(self.entry.get("text", ""))).plain.lstrip("🎲 "))
+        why = str(d.get("why") or "")
+        face = d.get("face") if isinstance(d.get("face"), int) else None
+        if d.get("landed"):
+            colour = {True: "#9ece6a", False: "#f7768e"}.get(d.get("ok"), "#c0caf5")
+            hint = f"[b {colour}]{ {True: 'SUCCESS', False: 'FAIL'}.get(d.get('ok'), '') }[/]"
+            shown = f"{face:>2}" if face else " –"
+        elif live:
+            colour, face = "#e0af68", live.get("face")
+            hint = "[dim]rolling…[/dim]" if live.get("phase") == "rolling" else "[#e0af68]press Ctrl+R to roll[/]"
+            shown = f"{face:>2}" if face else " ?"
+        else:  # (cancelled, or the GM asked for something else first)
+            colour, hint, shown = "#565f89", "[dim]not rolled[/dim]", " –"
+        self.face.update(f"[{colour}]╭──────╮\n│  [b]{shown}[/b]  │\n╰──────╯[/]")
+        self.words.update(f"[b]{escape(label)}[/b]\n{hint}" + (f"\n[dim]{escape(why)}[/dim]" if why else ""))
 
 
 class ChoicePrompt(ModalScreen[int]):
@@ -1016,6 +1058,7 @@ class DungeonApp(App):
         # The die on screen (only a show: the game's own dice pick every number). phase: "waiting" (for Ctrl+R),
         # "rolling" (spinning), "landed" (on the roll: face, ok); {} when there's none.
         self.die: dict = {}
+        self._die_view: DieView | None = None  # (the die in the story that this is about)
         self._landing = False  # (the roll the GM asked for is being made: the die lands on it)
         # First time here (no saves): Thalia is a stand-in until the player picks a hero.
         self.unreadable: list[str] = []
@@ -1054,9 +1097,6 @@ class DungeonApp(App):
                 log = StoryLog(id="story")
                 log.border_title = "The Story"
                 yield log
-                with Horizontal(id="die"):  # (the die, and beside it what the roll is and how to make it)
-                    yield Static("", id="die-face")
-                    yield Static("", id="die-words")
                 yield Static("", id="quick")
                 yield Input(placeholder="What do you do?  (or /help for commands)")
             yield SidePanel(self.state)
@@ -1102,11 +1142,21 @@ class DungeonApp(App):
     def _show_story(self) -> None:
         log = self.query_one(StoryLog)
         log.remove_children()
+        self.die, self._die_view = {}, None
         if not self.state.log:
             self.state.add_log("system", f"[b]Welcome, {escape(self.state.hero.name)}.[/b] Type [b #7aa2f7]/help[/] "
                                          "to see what you can do. Dice and rules are handled here on your computer.")
         for entry in self.state.log:
-            log.add(entry["kind"], entry["text"])
+            if entry["kind"] == "die":
+                view = log.add_die(entry)
+                landed = isinstance(entry.get("die"), dict) and entry["die"].get("landed")
+                self._die_view = None if landed else view  # (the newest die not yet rolled waits for the roll)
+            else:
+                log.add(entry["kind"], entry["text"])
+        if self._die_view is not None and self.state.pending_roll:
+            self.die = {"phase": "waiting", "face": None}
+        else:
+            self._die_view = None
         if not self.gm.online:  # (shown, not kept in the story: it's about this computer, not the game)
             self.query_one(StoryLog).add("info", self.offline_note())
             if self.settings_made and needs_a_key():  # (the first start: offer it once; /apikey any time)
@@ -1550,9 +1600,8 @@ class DungeonApp(App):
         event.input.value = ""
         if not line:
             return
-        if self.die.get("phase") == "landed" and not self.state.pending_roll:  # (the last roll stays till now)
-            self.die = {}
-            self._show_die()
+        if self.die.get("phase") == "landed" and not self.state.pending_roll:  # (it stays in the story, landed)
+            self.die, self._die_view = {}, None
         if line.split()[0].lower() in ("/notes", "/note"):  # (even while the GM is talking: nothing to wait for)
             if line.split()[1:]:
                 self.show_events(commands.c_notes(self.state, self.dice, line.split(None, 1)[1]).events)
@@ -2288,6 +2337,9 @@ class DungeonApp(App):
 
     def show(self, kind: str, text: str) -> None:
         text = naming.in_text(text)  # (in a setting, its names: "20 gp" shows as "20 Crowns")
+        if kind == "die":
+            self._new_die(text)
+            return
         self.state.add_log(kind, text)
         self.query_one(StoryLog).add(kind, text)
 
@@ -2309,48 +2361,43 @@ class DungeonApp(App):
         if self.busy:
             return
         quick = self.query_one("#quick", Static)
-        if s.pending_roll:
-            quick.update(quick_bar(bool(s.encounter)))  # (the die above says what to roll, and how)
-            if self.die.get("phase") not in ("waiting", "rolling"):
-                self.die = {"phase": "waiting", "face": None}
-        else:
-            quick.update(quick_bar(bool(s.encounter)))
-            if self.die.get("phase") in ("waiting", "rolling"):  # (the roll was cancelled)
-                self.die = {}
+        quick.update(quick_bar(bool(s.encounter)))  # (a roll waiting is the die's to say, in the story)
+        if s.pending_roll and self._die_view is None:  # (an older save, from before the die)
+            self._new_die(f"🎲 {die_label(s.pending_roll)}")
+        elif not s.pending_roll and self.die.get("phase") in ("waiting", "rolling") and self._die_view is not None:
+            view, self.die, self._die_view = self._die_view, {}, None
+            view.draw()  # (the roll was cancelled: "not rolled")
         self._show_die()
 
     # ── The die on screen ───────────────────────────────────────────────────
     ROLL_TIME = 0.9  # seconds the die spins before the roll is made and shown
 
+    def _new_die(self, text: str) -> None:
+        """The GM asks for a roll: a die in the story, where the request was made, waiting for Ctrl+R."""
+        if self._die_view is not None and self.die.get("phase") != "landed":  # (asked again, or something else)
+            old, self._die_view = self._die_view, None
+            old.draw()
+        p = self.state.pending_roll
+        self.state.add_log("die", text)
+        entry = self.state.log[-1]
+        if p:
+            why = " · ".join(naming.in_text(str(t)) for t in (p.get("reason"), p.get("swayed")) if t)
+            entry["die"] = {"label": naming.in_text(die_label(p)), "why": why}
+        self._die_view = self.query_one(StoryLog).add_die(entry)
+        self.die = {"phase": "waiting", "face": None} if p else {}
+        self._show_die()
+
     def _show_die(self) -> None:
-        d, p = self.die, self.state.pending_roll
-        self.query_one("#die").display = bool(d)
-        if not d:
-            self._die_timer.pause()
-            return
+        view, d = self._die_view, self.die
         mode = settings.get("dice") or "on roll"
-        spinning = d["phase"] == "rolling" or (d["phase"] == "waiting" and mode == "always")
-        (self._die_timer.resume if spinning else self._die_timer.pause)()
-        face, why = d.get("face"), ""
-        if d["phase"] == "landed":
-            colour = {True: "#9ece6a", False: "#f7768e"}.get(d.get("ok"), "#c0caf5")
-            word = {True: "SUCCESS", False: "FAIL"}.get(d.get("ok"), "")
-            label, hint = d.get("label", ""), f"[b {colour}]{word}[/]"
+        spinning = d.get("phase") == "rolling" or (d.get("phase") == "waiting" and mode == "always")
+        (self._die_timer.resume if spinning and view is not None else self._die_timer.pause)()
+        if view is None:
+            return
+        if d.get("phase") in ("waiting", "rolling"):
+            view.draw({"phase": d["phase"], "face": d.get("face") if spinning else None})
         else:
-            colour = "#e0af68"
-            label = d["label"] = die_label(p) if p else d.get("label", "")
-            kind = p["kind"] if p else ""
-            why = " · ".join(escape(naming.in_text(str(t))) for t in (p.get("reason"), p.get("swayed")) if t
-                             ) if p else ""
-            typed = "/save" if kind == "save" else "/check"
-            hint = ("[dim]rolling…[/dim]" if d["phase"] == "rolling"
-                    else f"[#e0af68]press Ctrl+R to roll[/] [dim](or type {typed})[/dim]")
-            if not spinning:
-                face = None
-        shown = f"{face:>2}" if face else " ?"
-        self.query_one("#die-face", Static).update(f"[{colour}]╭──────╮\n│  [b]{shown}[/b]  │\n╰──────╯[/]")
-        self.query_one("#die-words", Static).update(f"[b]{escape(naming.in_text(label))}[/b]\n{hint}"
-                                                    + (f"\n[dim]{why}[/dim]" if why else ""))
+            view.draw()  # (landed: its line in the log has the roll)
 
     def _die_tick(self) -> None:
         """A new face while the die spins: quick at first, then slower, and when the time's up, the real roll."""
@@ -2386,7 +2433,9 @@ class DungeonApp(App):
             self._to_screen(self._land, natural, ok)
 
     def _land(self, natural: int | None, ok: bool | None) -> None:
-        self.die = {"phase": "landed", "face": natural, "ok": ok, "label": self.die.get("label", "")}
+        self.die = {"phase": "landed", "face": natural, "ok": ok}
+        if self._die_view is not None:
+            self._die_view.entry.setdefault("die", {}).update(face=natural, ok=ok, landed=True)
         self._show_die()
 
     # ── Key actions ─────────────────────────────────────────────────────────
@@ -2398,8 +2447,7 @@ class DungeonApp(App):
             if (settings.get("dice") or "on roll") == "still":
                 self._make_roll()
                 return
-            self.die = {"phase": "rolling", "start": time.monotonic(), "face": self.die.get("face"),
-                        "label": die_label(p)}
+            self.die = {"phase": "rolling", "start": time.monotonic(), "face": self.die.get("face")}
             self._show_die()
         else:
             inp = self.query_one(Input)

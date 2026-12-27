@@ -58,10 +58,9 @@ def test_a_friendly_npc_gives_advantage_and_a_hostile_one_disadvantage_on_checks
     s, d = game()
     gm_tools.dispatch(s, d, "set_attitude", {"from_player": False, "name": "Mara", "attitude": "friendly", "why": "you found her brother"})
     gm_tools.dispatch(s, d, "set_attitude", {"from_player": False, "name": "Captain Holt", "attitude": "hostile", "why": "you lied"})
-    gm, _ = gm_tools.dispatch(s, d, "request_roll", {"kind": "check", "stat": "persuasion", "dc": 15,
-                                                    "reason": "ask Mara for the key", "npc": "Mara"})
-    assert s.pending_roll["adv"] == 1 and "Advantage" in gm
-    assert "Mara is Friendly: Advantage" in s.pending_roll["swayed"]
+    gm, events = gm_tools.dispatch(s, d, "request_roll", {"kind": "check", "stat": "persuasion", "dc": 15,
+                                                         "reason": "ask Mara for the key", "npc": "Mara"})
+    assert s.pending_roll["adv"] == 1 and "Mara is Friendly: Advantage" in texts(events) and "Advantage" in gm
     gm_tools.dispatch(s, d, "request_roll", {"kind": "check", "stat": "deception", "dc": 15,
                                              "reason": "bluff past Holt", "npc": "captain holt"})
     assert s.pending_roll["adv"] == -1
@@ -70,10 +69,10 @@ def test_a_friendly_npc_gives_advantage_and_a_hostile_one_disadvantage_on_checks
 def test_attitude_and_the_gms_own_advantage_cancel_out_and_other_checks_are_untouched():
     s, d = game()
     gm_tools.dispatch(s, d, "set_attitude", {"from_player": False, "name": "Holt", "attitude": "hostile", "why": "you lied"})
-    gm_tools.dispatch(s, d, "request_roll", {"kind": "check", "stat": "intimidation", "dc": 15,
-                                             "reason": "scare him", "npc": "Holt",
-                                             "advantage": "advantage"})
-    assert s.pending_roll["adv"] == 0 and "it cancels out" in s.pending_roll["swayed"]
+    _, events = gm_tools.dispatch(s, d, "request_roll", {"kind": "check", "stat": "intimidation", "dc": 15,
+                                                        "reason": "scare him", "npc": "Holt",
+                                                        "advantage": "advantage"})
+    assert s.pending_roll["adv"] == 0 and "it cancels out" in texts(events)
     gm_tools.dispatch(s, d, "request_roll", {"kind": "check", "stat": "insight", "dc": 15, "reason": "read him",
                                              "npc": "Holt"})
     assert s.pending_roll["adv"] == 0  # (Insight reads someone; it doesn't sway them)
