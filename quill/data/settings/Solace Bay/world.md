@@ -17,8 +17,8 @@ Starting gear: Hacking Kit
 Solace Bay is a fresh city on the coast: glass towers, clean streets, quiet trains, parks that water themselves.
 Crime keeps going down, year after year, and most people think that's simply what a good city looks like.
 
-Everyone has a DigiDaemon: an AI partner that lives in their handheld (a phone, a wristband, a pair of glasses)
-and helps with everything, from ordering food to opening doors. DigiDaemon is the product name: every one is made
+Everyone has a DigiDaemon: an AI partner that lives in a handheld (a flat pocket computer, like an old PDA), a
+wristband or a pair of glasses, and helps with everything, from ordering food to opening doors. DigiDaemon is the product name: every one is made
 by one company, Everkind. Everkind also runs the city's health care: everyone wears an Everkind med-band, a
 wristband that watches their heart, blood and sleep. So Everkind knows people from the inside.
 
@@ -30,13 +30,23 @@ and their class is what they were built (or have grown) to do. A partner can be 
 (found, bought or won), and can learn programs it wasn't built with.
 
 ## Partners
-A hero's partner lives in their handheld and talks through an earpiece. In the real world a partner can't be
-hurt and can't hit anyone: it helps (opens doors, kills lights, takes over turrets and cars, watches the
-cameras) unless it borrows a machine's body (a drone, a robot, a forklift) to fight through.
+A hero's partner lives in their handheld and talks to them through an earpiece. It sees what the hero sees
+through a pair of special contact lenses: nobody can tell they're there, so nobody thinks the hero is filming
+them, and other people don't have them. The handheld's screen is for showing anything important (a file, a
+photo, a map, a message), to the hero or to someone else.
+
+Other people's partners live in a handheld, a wristband or a pair of glasses, and see and hear through it:
+glasses see what their wearer sees; a handheld or a wristband hears everything, but sees only what its camera
+faces (a handheld lying on a desk sees the ceiling).
+
+In the real world a partner can't be hurt and can't hit anyone: it helps (opens doors, kills lights, takes
+over turrets and cars, watches the cameras) unless it borrows a machine's body (a drone, a robot, a forklift)
+to fight through.
 
 A partner heals a human through their med-band (it releases painkillers and stimulants, and seals small wounds
 with gel): no band, no healing. It shields them by watching every camera nearby and calling out blows through
-the earpiece, so where there are no cameras it can't (it can still heal and hack).
+the earpiece. The lenses only see where the hero is looking, so where there are no cameras it can't (it can
+still heal and hack).
 
 ## Networks
 A network is a real place, inside a system, that looks like what the system does: a bank's network is a vault
